@@ -2,7 +2,8 @@
 
 Archival, CI-only rationale for `.github/workflows/ci.yml`,
 `.github/workflows/arch-pipeline.yml`, the `.github/actions/provision` and
-`.github/actions/export-table` composite actions and `auto-pr.yml`. Local
+`.github/actions/export-table` composite actions, `auto-pr.yml` and
+`pages.yml`. Local
 provisioning material (shallow clones, per-triplet install roots, the pinned
 vcpkg tool tag) lives in `docs/development-environment.md` and
 `scripts/setup-dev-env.ps1`'s `Repair-ShallowVcpkgClone` doc comment instead —
@@ -271,6 +272,41 @@ local run without `shellcheck` does not.
 `scripts/setup-dev-env.ps1` installs `actionlint` and `shellcheck` for Windows
 (see `docs/development-environment.md`). After running it and opening a new
 window, lint locally from the repository root with `actionlint -color`.
+
+## The `pages.yml` workflow (decided during github-pages-presentation)
+
+`pages.yml` builds the Slidev deck in `presentation/` and publishes it to GitHub
+Pages. It is separate from `ci.yml` and shares nothing with the DLL build: it
+runs on `ubuntu-latest`, uses Node 24 and never calls `make`,
+`scripts/setup-dev-env.ps1` or the `provision` composite action.
+
+- Triggers: `push` to `main` and `pull_request` to `main`, both filtered to
+  `presentation/**` and `.github/workflows/pages.yml`, plus `workflow_dispatch`.
+  A change anywhere else, including `src/`, starts no run.
+- Jobs: `build` (`npm ci`, then `npm run build`, which runs
+  `slidev build --base /restifycapl/ --out dist`) and `deploy`. On a pull
+  request only `build` does anything: the upload step and the whole `deploy`
+  job are skipped by `github.event_name != 'pull_request'`, so a pull request
+  never publishes.
+- Permissions: `contents: read` at the top level; only `deploy` has
+  `pages: write` and `id-token: write`.
+- Concurrency: group `pages` with `cancel-in-progress: false`, so a second
+  deploy waits for a running one instead of cancelling it.
+- Actions are pinned by SHA with a `# vX.Y.Z` label, like the other workflows.
+  The npm dependencies are pinned exactly in `presentation/package.json` and
+  `package-lock.json`, and the job installs them with `npm ci`.
+
+Pages is not a gate and must never become a required check. It has a path
+filter, so a pull request that touches none of those paths starts no run, and a
+required check that never reports leaves the pull request waiting; the path
+filter is safe only because the workflow is not required (see the `bump label`
+section for the opposite design, a required check with no filter and no `if:`).
+
+Two settings live outside the repository files and are not checked by any job:
+Settings > Pages > Source must be "GitHub Actions", and the `github-pages`
+environment must allow deployment from `main`. Without them `deploy` fails.
+
+`presentation/README.md` covers building and previewing the deck locally.
 
 ## The `bump label` check (decided during github-actions-optimization Stage 6c)
 
