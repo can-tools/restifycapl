@@ -89,6 +89,10 @@ scripts/                environment setup and small repo helpers
 scripts/ci/             scripts invoked only by GitHub Actions workflows;
                           never a second build system
 docs/                   project documentation
+presentation/           Slidev slide deck published to GitHub Pages by
+                          .github/workflows/pages.yml; Node tooling, outside the
+                          dependency levels and the DLL build (see
+                          presentation/README.md)
 ```
 
 Folders map 1:1 onto dependency levels. `src/core/` must not import from

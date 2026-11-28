@@ -100,3 +100,7 @@ docs/.locals/
 
 # Handoff - local calude sesson dump file
 HANDOFF.md
+# Slidev presentation (presentation/README.md): installed packages and the
+# built site are never committed; Pages deploys from a CI build.
+presentation/node_modules/
+presentation/dist/
