@@ -18,14 +18,17 @@ color: sky
 
 :: left ::
 
-<img src="/img/vn5620a_direct-access.png" alt="VN5620A direct access" class="rounded shadow" />
+<div class="flex flex-col items-center">
+  <img src="/img/vn5620a_direct-access.png" alt="VN5620A direct access" class="h-80 w-full object-contain" />
+  <div class="mt-3 text-center font-bold">Vector Original Hardware</div>
+</div>
 
-Vector Original Hardware
 :: right ::
 
-<img src="/img/canoe_configuration.jpg" alt="CANoe configuration" class="rounded shadow" />
-
-Test Framework configuration
+<div class="flex flex-col items-center">
+  <img src="/img/canoe_configuration.jpg" alt="CANoe configuration" class="h-80 w-full object-contain" />
+  <div class="mt-3 text-center font-bold">Test Framework configuration</div>
+</div>
 
 <!-- CAPL node using the library -->
 
@@ -38,30 +41,47 @@ Test Framework configuration
 </SourceNote>
 
 ---
-layout: top-title-two-cols
+layout: top-title
 color: sky
-columns: is-6-6
-align: l-lt-lt
+align: l
 ---
 
 :: title ::
 
-# Test Sequence
+# Test Sequence: XML test module
 
-:: left ::
+:: content ::
 
-**XML test module**
+<<< @/snippets/window-lift.xml xml {all|1-3|4-19|20-26}{lines:true}
 
-<<< @/snippets/window-lift.xml xml {all|1-6|7-22|23-45}{maxHeight:'340px', lines:true}
+<style>
+:deep(.slidev-code-wrapper) { overflow: visible !important; }
+:deep(.slidev-code) { font-size: 11px !important; line-height: 1.3 !important; }
+</style>
 
-:: right ::
+<SourceNote>
 
-**CAPL test case**
+[Testing with CANoe  - https://robertscaplblog.wordpress.com/wp-content/uploads/2016/02/an-ind-1-002_testing_with_canoe.pdf](https://robertscaplblog.wordpress.com/wp-content/uploads/2016/02/an-ind-1-002_testing_with_canoe.pdf)
+
+</SourceNote>
+
+---
+layout: top-title
+color: sky
+align: l
+---
+
+:: title ::
+
+# Test Sequence: CAPL test case
+
+:: content ::
 
 <<< @/snippets/tc-constraint.can c {lines:true}
 
 <style>
-:deep(.col-left), :deep(.col-right) { min-width: 0; }
+:deep(.slidev-code-wrapper) { overflow: visible !important; }
+:deep(.slidev-code) { font-size: 16px !important; line-height: 1.4 !important; }
 </style>
 
 <SourceNote>
@@ -82,7 +102,7 @@ align: l
 
 :: content ::
 
-<img src="/img/canoe_test_setup_run.jpg" alt="Test Setup run" class="max-h-90 mx-auto" />
+<img src="/img/canoe_test_setup_run.jpg" alt="Test Setup run" class="max-h-104 mx-auto" />
 
 
 <SourceNote>

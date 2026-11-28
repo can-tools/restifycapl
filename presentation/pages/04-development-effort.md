@@ -44,8 +44,6 @@ align: l
 
 <span class="effort-bar" style="width:10px;background:#2563eb"></span>DLL · <span class="effort-bar" style="width:10px;background:#16a34a"></span>CI and release · <span class="effort-bar" style="width:10px;background:#db2777"></span>Agent tooling setup · total ≈ 137 h over 35 days with work, 328 commits. A day shared by two stages is split between them by hours.
 
-Estimated from commit timestamps on `main` and all 48 PR branches (commits less than 2 h apart count as continuous work, plus 30 min per block) and from the Antigravity conversation history for 9–11 Oct (14.8 h, in stage 14 and CI plan). A lower bound: planning without commits and manual CANoe checks are not counted.
-
 </div>
 
 <style>
@@ -81,24 +79,84 @@ align: l
 
 </div>
 
-<div class="absolute left-6 right-6 bottom-22 text-sm font-bold">
-
-Writing the DLL took less than a third of the time; two thirds went into CI, planning and agent tooling around it.
-
-</div>
-
-<SourceNote>
-
-16 Sep–2 Nov 2026. Commit timestamps on `main` and all 48 PR branches, plus the Antigravity conversation history for 9–11 Oct (14.8 h). README changes are counted with the work they documented. A day spent on several topics is split between them by hours. Details: `docs/development-effort.md`.
-
-</SourceNote>
-
 <style>
 .effort-topics table { width: 100%; }
 .effort-topics td, .effort-topics th { padding: 5px 10px; }
 .effort-topics th { font-weight: 600; opacity: 0.7; }
 .share-bar { display: inline-block; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
 </style>
+
+---
+layout: top-title
+color: sky
+align: l
+---
+
+:: title ::
+
+# What was achieved
+
+:: content ::
+
+<StickyNote v-click color="emerald-light" width="150px" title="Agent-built ✓" v-drag="[45,105,150,150,-2]">
+
+Plans, code, tests, CI and docs by agents; merges stay human.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="150px" title="Sync ✓" v-drag="[232,110,150,150,2]">
+
+Blocking GET, POST, PUT, PATCH and DELETE.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="150px" title="Async ✓" v-drag="[417,106,150,150,-1]">
+
+Dispatch, poll, await, read and discard responses.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="150px" title="JSON ✓" v-drag="[602,111,150,150,3]">
+
+Parse, flatten, typed path reads: long, double, bool.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="150px" title="Tested ✓" v-drag="[787,107,150,150,1]">
+
+Unit tests pass on x86 and x64 in CI, outside CANoe.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="150px" title="Releases ✓" v-drag="[50,302,150,150,2]">
+
+Git tag starts CI: both DLLs built, CHANGELOG generated.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="150px" title="CANoe compile ✓" v-drag="[235,306,150,150,-2]">
+
+CAPL compiler in CANoe accepts the library; all functions recognized.
+
+</StickyNote>
+
+<StickyNote v-click color="amber-light" width="150px" title="restLib ◐" v-drag="[420,301,150,150,1]">
+
+Every DLL function has an easier CAPL version; usage examples still missing.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="150px" title="x86 + x64 ✓" v-drag="[605,305,150,150,-3]">
+
+Both built and tested in CI.
+
+</StickyNote>
+
+<StickyNote v-click color="rose-light" width="150px" title="Runtime use ✗" v-drag="[790,303,150,150,2]">
+
+No CANoe license, so the library has never run in a measurement.
+
+</StickyNote>
 
 ---
 layout: top-title
