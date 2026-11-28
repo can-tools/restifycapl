@@ -8,77 +8,66 @@ color: sky
 REST/HTTP for CAPL scripts in CANoe
 
 ---
-layout: full
-color: white
+layout: top-title
+color: sky
+align: l
 ---
 
-<StickyNote v-click color="amber-light" width="160px" title="Why?" v-drag="[40,15,160,160,-3]">
+:: title ::
 
-CAPL has no built-in REST/HTTP access.
+# Key features
+
+:: content ::
+
+<StickyNote v-click color="amber-light" width="125px" title="Agent-built" v-drag="[55,125,125,125,-3]">
+
+Plans, code, tests, CI and reviews: all by AI agents.
 
 </StickyNote>
 
-<StickyNote v-click color="sky-light" width="160px" title="What" v-drag="[287,26,160,160,2]">
+<StickyNote v-click color="sky-light" width="125px" title="Native DLL" v-drag="[247,130,125,125,2]">
 
-Native Windows DLL loaded by CANoe.
+REST/HTTP for CAPL via a DLL loaded by CANoe.
 
 </StickyNote>
 
-<StickyNote v-click color="pink-light" width="160px" title="Sync" v-drag="[534,25,160,160,-1]">
+<StickyNote v-click color="pink-light" width="125px" title="Sync" v-drag="[429,127,125,125,-1]">
 
 Blocking calls in Measurement Setup and test nodes.
 
 </StickyNote>
 
-<StickyNote v-click color="rose-light" width="160px" title="Async" v-drag="[766,24,160,160,3]">
+<StickyNote v-click color="rose-light" width="125px" title="Async" v-drag="[611,132,125,125,3]">
 
 Dispatch, poll, read, discard where blocking is not allowed.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="160px" title="JSON" v-drag="[53,203,160,160,1]">
+<StickyNote v-click color="emerald-light" width="125px" title="JSON" v-drag="[803,129,125,125,1]">
 
 Flattening and typed JSON path accessors.
 
 </StickyNote>
 
-<StickyNote v-click color="violet-light" width="160px" title="restLib" v-drag="[285,202,160,160,-2]">
+<StickyNote v-click color="violet-light" width="125px" title="restLib" v-drag="[150,316,125,125,-2]">
 
-CAPL functions library, one wrapper per DLL export.
+A CAPL function library with usage examples.
 
 </StickyNote>
 
-<StickyNote v-click color="orange-light" width="160px" title="Tested" v-drag="[532,201,160,160,3]">
+<StickyNote v-click color="orange-light" width="125px" title="Tested" v-drag="[335,321,125,125,3]">
 
 GoogleTest unit tests, run outside CANoe.
 
 </StickyNote>
 
-<StickyNote v-click color="cyan-light" width="160px" title="x86 + x64" v-drag="[764,200,160,160,-3]">
+<StickyNote v-click color="cyan-light" width="125px" title="x86 + x64" v-drag="[520,318,125,125,-3]">
 
 Both builds, chosen to match CANoe's bitness.
 
 </StickyNote>
 
-<StickyNote v-click color="lime-light" width="160px" title="TLS" v-drag="[51,379,160,160,2]">
-
-libcurl with the Windows Schannel backend.
-
-</StickyNote>
-
-<StickyNote v-click color="yellow-light" width="160px" title="Static" v-drag="[283,378,160,160,-1]">
-
-/MT runtime, no extra DLLs to deploy.
-
-</StickyNote>
-
-<StickyNote v-click color="teal-light" width="160px" title="Contract" v-drag="[530,377,160,160,-2]">
-
-Export table rows are never renamed, reordered or removed.
-
-</StickyNote>
-
-<StickyNote v-click color="fuchsia-light" width="160px" title="Releases" v-drag="[762,376,160,160,1]">
+<StickyNote v-click color="fuchsia-light" width="125px" title="Releases" v-drag="[705,320,125,125,1]">
 
 Version comes only from the Git tag; CI builds the DLLs.
 
