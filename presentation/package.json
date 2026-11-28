@@ -1,0 +1,14 @@
+{
+  "name": "restifycapl-presentation",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev": "slidev --open",
+    "build": "slidev build --base /restifycapl/ --out dist"
+  },
+  "dependencies": {
+    "@slidev/cli": "52.18.0",
+    "@slidev/theme-default": "0.25.0",
+    "slidev-theme-neversink": "0.4.1"
+  }
+}
