@@ -7,6 +7,7 @@ skills:
   - msvc-build-conventions
   - project-docs
   - conventional-commits
+  - stage-branch
 permissionMode: default
 maxTurns: 30
 ---
