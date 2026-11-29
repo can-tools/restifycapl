@@ -14,13 +14,12 @@
   <engineer>
     <info>
       <name>Test Engineer Name</name>
-      <description>Stefan Krauss</description>
+      <description>Dariusz Luczynski</description>
     </info>
   </engineer>
   <testgroup title="Function Tests">
-    <testcase ident="TC201" title="Open The Window">
-      <description>Initiate window open procedure over CAN bus.</description>
-      <!-- Test Case Configuration -->
-    </testcase>
+    <capltestcase name="TC202_CheckFirmwareVersion" title="Check Firmware Version">
+      <caplparam type="string" name="expected">2.1.0</caplparam>
+    </capltestcase>
   </testgroup>
 </testmodule>

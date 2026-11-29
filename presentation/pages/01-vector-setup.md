@@ -52,11 +52,11 @@ align: l
 
 :: content ::
 
-<<< @/snippets/window-lift.xml xml {all|1-3|4-19|20-26}{lines:true}
+<<< @/snippets/window-lift.xml xml {all|1-3|4-19|20-25|21-23}{lines:true}
 
 <style>
 :deep(.slidev-code-wrapper) { overflow: visible !important; }
-:deep(.slidev-code) { font-size: 11px !important; line-height: 1.3 !important; }
+:deep(.slidev-code) { font-size: 11px !important; line-height: 1.3 !important;  }
 </style>
 
 <SourceNote>
@@ -66,29 +66,34 @@ align: l
 </SourceNote>
 
 ---
-layout: top-title
+layout: top-title-two-cols
 color: sky
-align: l
+columns: is-8-4
+align: l-lt-lt
 ---
 
 :: title ::
 
 # Test Sequence: CAPL test case
 
-:: content ::
+:: left ::
 
-<<< @/snippets/tc-constraint.can c {lines:true}
+<<< @/snippets/window-lift.can c {all|1-10|12|19-24|26-27|28-32}{lines:true}
+
+:: right ::
+
+<div class="text-sm mt-2 leading-snug">
+
+The CAPL file loads the DLL and the restLib functions.
+
+The XML calls this test case by its name and gives it the expected version, `2.1.0`.
+
+</div>
 
 <style>
 :deep(.slidev-code-wrapper) { overflow: visible !important; }
-:deep(.slidev-code) { font-size: 16px !important; line-height: 1.4 !important; }
+:deep(.slidev-code) { font-size: 10px !important; line-height: 1.25 !important; }
 </style>
-
-<SourceNote>
-
-[Testing with CANoe  - https://robertscaplblog.wordpress.com/wp-content/uploads/2016/02/an-ind-1-002_testing_with_canoe.pdf](https://robertscaplblog.wordpress.com/wp-content/uploads/2016/02/an-ind-1-002_testing_with_canoe.pdf)
-
-</SourceNote>
 
 ---
 layout: top-title
@@ -110,47 +115,3 @@ align: l
 [CANoe VAG Testpackage - https://cdn.vector.com/cms/content/products/canoe_tp_vag/CANoe_VAG_Testpackage_FactSheet_EN.pdf](https://cdn.vector.com/cms/content/products/canoe_tp_vag/CANoe_VAG_Testpackage_FactSheet_EN.pdf)
 
 </SourceNote>
-
-<!-- ---
-layout: top-title
-color: sky
-align: l
----
-
-:: title ::
-
-# Test environment details
-
-:: content ::
-
-<div class="grid grid-cols-2 gap-4 mt-2">
-  <img src="/img/canoe_test_env.png" alt="Test environment"
-       class="h-40 w-full object-contain rounded shadow"
-       v-motion
-       :initial="{ x: -120, opacity: 0 }"
-       :enter="{ x: 0, opacity: 1, transition: { delay: 100 } }" />
-  <img src="/img/canoe_test_setup.png" alt="Test Setup"
-       class="h-40 w-full object-contain rounded shadow"
-       v-motion
-       :initial="{ x: 120, opacity: 0 }"
-       :enter="{ x: 0, opacity: 1, transition: { delay: 300 } }" />
-  <img src="/img/canoe_capl.png" alt="CAPL node"
-       class="h-40 w-full object-contain rounded shadow"
-       v-motion
-       :initial="{ y: 120, opacity: 0 }"
-       :enter="{ y: 0, opacity: 1, transition: { delay: 500 } }" />
-  <img src="/img/vn5620a_direct-access.png" alt="VN5620A direct access"
-       class="h-40 w-full object-contain rounded shadow"
-       v-motion
-       :initial="{ y: 120, opacity: 0 }"
-       :enter="{ y: 0, opacity: 1, transition: { delay: 700 } }" />
-</div>
-
-<SourceNote>
-CANoe test setup with a VN5620A interface
-
-Images: [CANoe documentation - https://www.vector.com/canoe](https://www.vector.com/canoe)
-
-Photo: [VN5620A product page](https://www.vector.com/vn5620a)
-
-</SourceNote> -->
