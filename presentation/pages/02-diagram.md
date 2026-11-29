@@ -10,6 +10,57 @@ Device, semi-automated and automated test paths
 ---
 layout: top-title-two-cols
 color: sky
+columns: is-6-6
+align: l-lt-lt
+---
+
+:: title ::
+
+# Why automate the flash path?
+
+:: left ::
+
+<div class="why-card why-semi">
+
+### Today: semi-automated
+
+- Test steps run automatically, **except flashing**
+- The sequence stops and waits for a person
+- Flashing is done by hand in the web GUI, with the user's own credentials
+- A run needs someone at the test bench
+
+</div>
+
+:: right ::
+
+<div class="why-card why-auto">
+
+### Goal: fully automated
+
+- Flashing becomes a test step like any other
+- The CAPL test sequence calls the cloud API over REST, through a local proxy
+- The flash campaign result is checked by the test itself
+- Runs need no one present and can be repeated identically
+
+</div>
+
+<div class="absolute left-14 right-14 bottom-10 text-center font-bold">
+Flashing is the only manual step. CAPL has no built-in REST/HTTP, so removing that step needs the CAPL REST DLL.
+</div>
+
+<style>
+.why-card { border-left: 4px solid; padding: 0.25rem 1rem; border-radius: 4px; }
+.why-card h3 { margin-top: 0 !important; margin-bottom: 0.5rem; font-size: 1.1rem; }
+.why-card ul { padding-left: 1.1rem; }
+.why-card li { font-size: 0.9rem; margin: 0.2rem 0; }
+.why-semi { border-color: #16a34a; background: #f0fdf4; }
+.why-auto { border-color: #db2777; background: #fdf2f8; }
+:deep(.col-left), :deep(.col-right) { min-width: 0; }
+</style>
+
+---
+layout: top-title-two-cols
+color: sky
 columns: is-7-5
 align: l-lt-lt
 ---

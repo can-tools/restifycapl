@@ -98,61 +98,67 @@ align: l
 
 :: content ::
 
-<StickyNote v-click color="emerald-light" width="150px" title="Agent-built ✓" v-drag="[45,105,150,150,-2]">
+<StickyNote v-click color="emerald-light" width="140px" title="Agent-built ✓" v-drag="[25,105,140,140,-2]">
 
 Plans, code, tests, CI and docs by agents; merges stay human.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="150px" title="Sync ✓" v-drag="[232,110,150,150,2]">
+<StickyNote v-click color="emerald-light" width="140px" title="Sync ✓" v-drag="[180,107,140,140,2]">
 
 Blocking GET, POST, PUT, PATCH and DELETE.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="150px" title="Async ✓" v-drag="[417,106,150,150,-1]">
+<StickyNote v-click color="emerald-light" width="140px" title="Async ✓" v-drag="[335,109,140,140,-1]">
 
 Dispatch, poll, await, read and discard responses.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="150px" title="JSON ✓" v-drag="[602,111,150,150,3]">
+<StickyNote v-click color="emerald-light" width="140px" title="JSON ✓" v-drag="[490,105,140,140,3]">
 
 Parse, flatten, typed path reads: long, double, bool.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="150px" title="Tested ✓" v-drag="[787,107,150,150,1]">
+<StickyNote v-click color="emerald-light" width="140px" title="Tested ✓" v-drag="[645,107,140,140,1]">
 
 Unit tests pass on x86 and x64 in CI, outside CANoe.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="150px" title="Releases ✓" v-drag="[50,302,150,150,2]">
+<StickyNote v-click color="emerald-light" width="140px" title="Releases ✓" v-drag="[800,109,140,140,-3]">
 
 Git tag starts CI: both DLLs built, CHANGELOG generated.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="150px" title="CANoe compile ✓" v-drag="[235,306,150,150,-2]">
+<StickyNote v-click color="emerald-light" width="140px" title="Handoff ✓" v-drag="[100,300,140,140,2]">
+
+Work passed between sessions and assistants; /clear cuts token use and context rot.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="140px" title="CANoe compile ✓" v-drag="[255,302,140,140,-2]">
 
 CAPL compiler in CANoe accepts the library; all functions recognized.
 
 </StickyNote>
 
-<StickyNote v-click color="amber-light" width="150px" title="restLib ◐" v-drag="[420,301,150,150,1]">
+<StickyNote v-click color="amber-light" width="140px" title="restLib ◐" v-drag="[410,304,140,140,1]">
 
 Every DLL function has an easier CAPL version; usage examples still missing.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="150px" title="x86 + x64 ✓" v-drag="[605,305,150,150,-3]">
+<StickyNote v-click color="emerald-light" width="140px" title="x86 + x64 ✓" v-drag="[565,300,140,140,-3]">
 
 Both built and tested in CI.
 
 </StickyNote>
 
-<StickyNote v-click color="rose-light" width="150px" title="Runtime use ✗" v-drag="[790,303,150,150,2]">
+<StickyNote v-click color="rose-light" width="140px" title="Runtime use ✗" v-drag="[720,302,140,140,2]">
 
 No CANoe license, so the library has never run in a measurement.
 
