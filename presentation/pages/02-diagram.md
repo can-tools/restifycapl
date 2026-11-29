@@ -3,60 +3,9 @@ layout: section
 color: sky
 ---
 
-# System context
+# OTA flashing tests
 
-Device, semi-automated and automated test paths
-
----
-layout: top-title-two-cols
-color: sky
-columns: is-6-6
-align: l-lt-lt
----
-
-:: title ::
-
-# Why automate the flash path?
-
-:: left ::
-
-<div class="why-card why-semi">
-
-### Today: semi-automated
-
-- Test steps run automatically, **except flashing**
-- The sequence stops and waits for a person
-- Flashing is done by hand in the web GUI, with the user's own credentials
-- A run needs someone at the test bench
-
-</div>
-
-:: right ::
-
-<div class="why-card why-auto">
-
-### Goal: fully automated
-
-- Flashing becomes a test step like any other
-- The CAPL test sequence calls the cloud API over REST, through a local proxy
-- The flash campaign result is checked by the test itself
-- Runs need no one present and can be repeated identically
-
-</div>
-
-<div class="absolute left-14 right-14 bottom-10 text-center font-bold">
-Flashing is the only manual step. CAPL has no built-in REST/HTTP, so removing that step needs the CAPL REST DLL.
-</div>
-
-<style>
-.why-card { border-left: 4px solid; padding: 0.25rem 1rem; border-radius: 4px; }
-.why-card h3 { margin-top: 0 !important; margin-bottom: 0.5rem; font-size: 1.1rem; }
-.why-card ul { padding-left: 1.1rem; }
-.why-card li { font-size: 0.9rem; margin: 0.2rem 0; }
-.why-semi { border-color: #16a34a; background: #f0fdf4; }
-.why-auto { border-color: #db2777; background: #fdf2f8; }
-:deep(.col-left), :deep(.col-right) { min-width: 0; }
-</style>
+From manual flash campaigns to automated test sequences
 
 ---
 layout: top-title-two-cols
@@ -136,3 +85,88 @@ flowchart RL
 </div>
 
 </div>
+
+---
+layout: top-title
+color: sky
+align: l
+---
+
+:: title ::
+
+# From semi-automated to automated tests
+
+:: content ::
+
+<div class="tr-grid">
+<div class="tr-col tr-semi">
+  <div class="tr-head">Without flash campaign automation</div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-play /></div>
+    <div><div class="tr-key">Automated steps</div><div class="tr-text">Test steps run automatically, except the OTA (Over The Air) flashing domain</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-touch-1 /></div>
+    <div><div class="tr-key">Manual flashing</div><div class="tr-text">OTA flashing is done by hand in the web GUI, with the user's own credentials</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-pause /></div>
+    <div><div class="tr-key">Waiting</div><div class="tr-text">The sequence stops and waits for the manual steps</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-cloud /></div>
+    <div><div class="tr-key">Cloud connection</div><div class="tr-text">Checking in the web GUI that the device is connected to the cloud</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-chip /></div>
+    <div><div class="tr-key">Flash logs</div><div class="tr-text">Reading the logs in the web GUI to check that each system domain was flashed</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-compare /></div>
+    <div><div class="tr-key">Version check</div><div class="tr-text">Comparing the previous firmware version with the new one in the web GUI</div></div>
+  </div>
+</div>
+<div class="tr-col tr-auto">
+  <div class="tr-head">With automation</div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-password /></div>
+    <div><div class="tr-key">Credentials in the proxy</div><div class="tr-text">A local proxy holds the API credentials, kept out of the repository</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-container-software /></div>
+    <div><div class="tr-key">Simulator check</div><div class="tr-text">The proxy checks that the local simulator's container is running, as setup before a campaign</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-data-structured /></div>
+    <div><div class="tr-key">Composite responses</div><div class="tr-text">The proxy combines selected endpoints into one response with only what the test needs</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-api /></div>
+    <div><div class="tr-key">REST client in CAPL</div><div class="tr-text">The CAPL REST DLL calls the proxy; its sync and async functions keep the sequence from blocking</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-book /></div>
+    <div><div class="tr-key">CAPL library</div><div class="tr-text">Tests import a CAPL library built on the DLL; it was not fully finished, and the tests were not fully functional</div></div>
+  </div>
+  <div class="tr-item">
+    <div class="tr-icon"><carbon-task-complete /></div>
+    <div><div class="tr-key">Automated checks</div><div class="tr-text">Tests check the cloud connection, flash logs and firmware version; runs need no one present</div></div>
+  </div>
+</div>
+</div>
+
+<style>
+.tr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.tr-col { display: flex; flex-direction: column; gap: 0.4rem; }
+.tr-head { font-weight: 700; font-size: 0.95rem; margin-bottom: 0.1rem; }
+.tr-item { display: flex; gap: 0.6rem; align-items: center; padding: 0.35rem 0.6rem; border-radius: 8px; }
+.tr-icon { flex: none; width: 1.8rem; height: 1.8rem; border-radius: 9999px; color: white; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; }
+.tr-key { font-weight: 700; font-size: 0.78rem; line-height: 1.2; }
+.tr-text { font-size: 0.7rem; line-height: 1.3; }
+.tr-semi .tr-head, .tr-semi .tr-key { color: #475569; }
+.tr-semi .tr-item { background: #f8fafc; border: 1px solid #e2e8f0; }
+.tr-semi .tr-icon { background: #94a3b8; }
+.tr-auto .tr-head, .tr-auto .tr-key { color: #0369a1; }
+.tr-auto .tr-item { background: #f0f9ff; border: 1px solid #bae6fd; }
+.tr-auto .tr-icon { background: #0ea5e9; }
+</style>
