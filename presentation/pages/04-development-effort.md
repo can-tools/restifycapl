@@ -3,9 +3,9 @@ layout: section
 color: sky
 ---
 
-# Development effort
+# Effort and results
 
-Time spent per stage and per topic, 16 Sep–2 Nov 2026
+Time per stage and topic, what was achieved, and lessons learned
 
 ---
 layout: top-title
@@ -46,8 +46,16 @@ align: l
 
 </div>
 
+<div class="effort-note mt-2">
+  <div class="effort-note-icon"><carbon-time /></div>
+  <div class="effort-note-text">These hours do not include time spent with the orchestrator and agents on plan revisions, answering their questions, and clarifying what is to be achieved.</div>
+</div>
+
 <style>
 td, th { padding-top: 2px; padding-bottom: 2px; }
+.effort-note { display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 0.8rem; border: 1px solid #fcd34d; background: #fffbeb; border-radius: 8px; box-shadow: 0 2px 6px rgba(180, 83, 9, 0.08); }
+.effort-note-icon { flex: none; width: 1.8rem; height: 1.8rem; border-radius: 9999px; background: #f59e0b; color: white; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+.effort-note-text { font-size: 0.75rem; line-height: 1.35; color: #78350f; }
 .effort-bar { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
 .stack-bar { display: inline-flex; height: 8px; border-radius: 2px; overflow: hidden; vertical-align: middle; margin-right: 4px; }
 .stack-bar span { display: block; height: 100%; }
@@ -104,61 +112,67 @@ Plans, code, tests, CI and docs by agents; merges stay human.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="Sync ✓" v-drag="[180,107,140,140,2]">
+<StickyNote v-click color="emerald-light" width="140px" title="Orchestrator ✓" v-drag="[180,107,140,140,2]">
+
+A console chat ran the plan's tasks and delegated them to agents.
+
+</StickyNote>
+
+<StickyNote v-click color="emerald-light" width="140px" title="Sync ✓" v-drag="[335,109,140,140,-1]">
 
 Blocking GET, POST, PUT, PATCH and DELETE.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="Async ✓" v-drag="[335,109,140,140,-1]">
+<StickyNote v-click color="emerald-light" width="140px" title="Async ✓" v-drag="[490,105,140,140,3]">
 
 Dispatch, poll, await, read and discard responses.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="JSON ✓" v-drag="[490,105,140,140,3]">
+<StickyNote v-click color="emerald-light" width="140px" title="JSON ✓" v-drag="[645,107,140,140,1]">
 
 Parse, flatten, typed path reads: long, double, bool.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="Tested ✓" v-drag="[645,107,140,140,1]">
+<StickyNote v-click color="emerald-light" width="140px" title="Tested ✓" v-drag="[800,109,140,140,-3]">
 
 Unit tests pass on x86 and x64 in CI, outside CANoe.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="Releases ✓" v-drag="[800,109,140,140,-3]">
+<StickyNote v-click color="emerald-light" width="140px" title="Releases ✓" v-drag="[25,300,140,140,2]">
 
-Git tag starts CI: both DLLs built, CHANGELOG generated.
+<p style="font-size:0.8em;line-height:1.25">The branch name sets the version bump; a bot writes the CHANGELOG, tags the release, and CI builds both DLLs.</p>
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="Handoff ✓" v-drag="[100,300,140,140,2]">
+<StickyNote v-click color="emerald-light" width="140px" title="Handoff ✓" v-drag="[180,302,140,140,-2]">
 
 Work passed between sessions and assistants; /clear cuts token use and context rot.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="CANoe compile ✓" v-drag="[255,302,140,140,-2]">
+<StickyNote v-click color="emerald-light" width="140px" title="CANoe compile ✓" v-drag="[335,304,140,140,1]">
 
 CAPL compiler in CANoe accepts the library; all functions recognized.
 
 </StickyNote>
 
-<StickyNote v-click color="amber-light" width="140px" title="restLib ◐" v-drag="[410,304,140,140,1]">
+<StickyNote v-click color="amber-light" width="140px" title="restLib ◐" v-drag="[490,300,140,140,-3]">
 
 Every DLL function has an easier CAPL version; usage examples still missing.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="140px" title="x86 + x64 ✓" v-drag="[565,300,140,140,-3]">
+<StickyNote v-click color="emerald-light" width="140px" title="x86 + x64 ✓" v-drag="[645,302,140,140,2]">
 
 Both built and tested in CI.
 
 </StickyNote>
 
-<StickyNote v-click color="rose-light" width="140px" title="Runtime use ✗" v-drag="[720,302,140,140,2]">
+<StickyNote v-click color="rose-light" width="140px" title="Runtime use ✗" v-drag="[800,304,140,140,-1]">
 
 No CANoe license, so the library has never run in a measurement.
 
@@ -176,32 +190,44 @@ align: l
 
 :: content ::
 
-<StickyNote v-click color="amber-light" width="180px" title="Cost" v-drag="[110,105,180,180,-2]">
+<StickyNote v-click color="fuchsia-light" width="170px" title="Tool switch" v-drag="[65,105,170,170,-2]">
 
-CI, planning and agent tooling took two thirds of the time; the DLL code one third.
+Out of Claude tokens, I moved to Antigravity, but Claude's definitions don't carry over. About 15 h there, and far more to rework the CI plan.
 
 </StickyNote>
 
-<StickyNote v-click color="violet-light" width="180px" title="Right place for rules" v-drag="[410,95,180,180,-1]">
+<StickyNote v-click color="amber-light" width="170px" title="CI planning" v-drag="[285,98,170,170,-1]">
+
+CI was planned poorly from the start, and using a second assistant, Antigravity, added to that. So CI took as long as the DLL.
+
+</StickyNote>
+
+<StickyNote v-click color="violet-light" width="170px" title="Right place for rules" v-drag="[505,108,170,170,3]">
 
 The comment-discipline rule, kept only in plan.md, was never applied; rules belong in agents and skills.
 
 </StickyNote>
 
-<StickyNote v-click color="orange-light" width="180px" title="Bad plan, bad code" v-drag="[710,110,180,180,3]">
+<StickyNote v-click color="rose-light" width="170px" title="Imprecise plans" v-drag="[725,100,170,170,-2]">
 
-A plan said to copy an error-to-status-code table into a header; the agent did, breaking the comment-discipline rule.
-
-</StickyNote>
-
-<StickyNote v-click color="cyan-light" width="180px" title="Records drift" v-drag="[260,320,180,180,1]">
-
-Work was done but the plan was updated later; the next agent read the stale plan and reused a task ID.
+Each agent report led to another plan revision, and each revision meant more analysis for me. It cost a lot of time.
 
 </StickyNote>
 
-<StickyNote v-click color="fuchsia-light" width="180px" title="Tool switch" v-drag="[560,310,180,180,2]">
+<StickyNote v-click color="orange-light" width="170px" title="Bad plan, bad code" v-drag="[175,318,170,170,1]">
 
-Antigravity and back cost about 15 h; the CI flow was written twice.
+A plan said to copy an error-to-status-code table into a header, against the comment-discipline rule in the project-docs skill. The agent followed the plan.
+
+</StickyNote>
+
+<StickyNote v-click color="cyan-light" width="170px" title="Records drift" v-drag="[395,310,170,170,2]">
+
+A review ID was used in one session but never written into plan.md. The next session saw the ID as free and gave it to another review.
+
+</StickyNote>
+
+<StickyNote v-click color="lime-light" width="170px" title="Growing docs" v-drag="[615,316,170,170,-2]">
+
+The docs kept growing and, without that intent, turned into text more for AI than for people.
 
 </StickyNote>

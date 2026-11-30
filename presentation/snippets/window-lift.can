@@ -1,0 +1,33 @@
+includes
+{
+#if X64
+  #pragma library("..\Modules\Windows-x64\restifycapl-x64.dll")
+#else
+  #pragma library("..\Modules\Windows-x86\restifycapl-x86.dll")
+#endif
+  #include "includes\libs\restify-sync.cin"
+  #include "includes\libs\restify-json.cin"
+}
+
+testcase TC202_CheckFirmwareVersion(char expected[])
+{
+  char url[64] = "http://localhost:8080/ecu/firmware";
+  char body[4096], ver[64];
+  long status, http, type;
+  dword len, doc;
+
+  status = restLibGetSync(url, "", body, http, len);
+  if (status != 0 || http != 200)
+  {
+    testStepFail("GET", "Request failed, HTTP %d", http);
+    return;
+  }
+
+  restLibJsonParse(body, doc);
+  restLibJsonReadValue(doc, "/firmware/version", ver, type);
+  if (strncmp(ver, expected, elcount(ver)) == 0)
+    testStepPass("Version", "Firmware %s", ver);
+  else
+    testStepFail("Version", "%s, expected %s", ver, expected);
+  restLibJsonDiscardDocument(doc);
+}
