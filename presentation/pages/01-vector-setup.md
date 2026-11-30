@@ -29,7 +29,7 @@ color: sky
 <div class="hw-card">
   <div class="hw-head"><span class="hw-icon"><carbon-settings /></span>Test framework configuration</div>
   <div class="hw-img"><img src="/img/canoe_configuration.jpg" alt="CANoe configuration" /></div>
-  <div class="hw-text">CANoe turns test descriptions and the CAN database into a configuration it runs, then writes a test report</div>
+  <div class="hw-text"><b>CANoe</b> (CAN open environment) is Vector's tool for developing, simulating and testing ECUs and vehicle networks. It turns test descriptions and the CAN database into a configuration it runs, then writes a test report</div>
 </div>
 
 <style>
@@ -38,7 +38,7 @@ color: sky
 .hw-icon { width: 1.7rem; height: 1.7rem; border-radius: 9999px; background: #0ea5e9; color: white; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; }
 .hw-img { background: white; height: 17.5rem; display: flex; align-items: center; justify-content: center; padding: 0.6rem; }
 .hw-img img { max-height: 100%; max-width: 100%; object-fit: contain; }
-.hw-text { padding: 0.5rem 0.8rem; font-size: 0.75rem; line-height: 1.35; }
+.hw-text { padding: 0.5rem 0.8rem; font-size: 0.75rem; line-height: 1.35; min-height: 5.1rem; }
 </style>
 
 <!-- CAPL node using the library -->
@@ -94,6 +94,8 @@ align: l-lt-lt
 :: right ::
 
 <div class="text-sm mt-2 leading-snug">
+
+**CAPL** (Communication Access Programming Language) is Vector's C-like scripting language for CANoe and CANalyzer.
 
 The CAPL file loads the DLL and the restLib functions.
 
