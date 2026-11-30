@@ -5,7 +5,7 @@ color: sky
 
 # restifycapl
 
-REST/HTTP for CAPL scripts in CANoe
+Why I built it, key features, and the Claude Code setup behind it
 
 ---
 layout: top-title
@@ -74,61 +74,67 @@ align: l
 
 :: content ::
 
-<StickyNote v-click color="amber-light" width="125px" title="Agent-built" v-drag="[55,125,125,125,-3]">
+<StickyNote v-click color="amber-light" width="125px" title="Agent-built" v-drag="[40,120,125,125,-3]">
 
 Plan to review by AI agents; a human only approves and merges.
 
 </StickyNote>
 
-<StickyNote v-click color="sky-light" width="125px" title="Native DLL" v-drag="[247,130,125,125,2]">
+<StickyNote v-click color="teal-light" width="125px" title="Orchestrator" v-drag="[195,126,125,125,2]">
+
+A console chat runs the plan's tasks and delegates them to agents.
+
+</StickyNote>
+
+<StickyNote v-click color="sky-light" width="125px" title="Native DLL" v-drag="[350,122,125,125,-1]">
 
 REST/HTTP for CAPL via a DLL loaded by CANoe.
 
 </StickyNote>
 
-<StickyNote v-click color="pink-light" width="125px" title="Sync" v-drag="[429,127,125,125,-1]">
+<StickyNote v-click color="pink-light" width="125px" title="Sync" v-drag="[505,128,125,125,3]">
 
 Blocking calls in Measurement Setup and test nodes.
 
 </StickyNote>
 
-<StickyNote v-click color="rose-light" width="125px" title="Async" v-drag="[611,132,125,125,3]">
+<StickyNote v-click color="rose-light" width="125px" title="Async" v-drag="[660,124,125,125,1]">
 
 Dispatch, poll, read, discard where blocking is not allowed.
 
 </StickyNote>
 
-<StickyNote v-click color="emerald-light" width="125px" title="JSON" v-drag="[803,129,125,125,1]">
+<StickyNote v-click color="emerald-light" width="125px" title="JSON" v-drag="[815,121,125,125,-2]">
 
 Flattening and typed JSON path accessors.
 
 </StickyNote>
 
-<StickyNote v-click color="violet-light" width="125px" title="restLib" v-drag="[60,316,125,125,-2]">
+<StickyNote v-click color="violet-light" width="125px" title="restLib" v-drag="[115,312,125,125,-2]">
 
 A CAPL function library with usage examples.
 
 </StickyNote>
 
-<StickyNote v-click color="orange-light" width="125px" title="Tested" v-drag="[242,321,125,125,3]">
+<StickyNote v-click color="orange-light" width="125px" title="Tested" v-drag="[270,318,125,125,3]">
 
 GoogleTest unit tests, run outside CANoe.
 
 </StickyNote>
 
-<StickyNote v-click color="cyan-light" width="125px" title="x86 + x64" v-drag="[434,318,125,125,-3]">
+<StickyNote v-click color="cyan-light" width="125px" title="x86 + x64" v-drag="[425,314,125,125,-3]">
 
 Both builds, chosen to match CANoe's bitness.
 
 </StickyNote>
 
-<StickyNote v-click color="fuchsia-light" width="125px" title="Releases" v-drag="[616,320,125,125,1]">
+<StickyNote v-click color="fuchsia-light" width="125px" title="Releases" v-drag="[580,320,125,125,1]">
 
-Version comes only from the Git tag; CI builds the DLLs.
+<p style="font-size:0.8em;line-height:1.25">The branch name sets the version bump; a bot tags the release and CI builds the DLLs.</p>
 
 </StickyNote>
 
-<StickyNote v-click color="lime-light" width="125px" title="Handoff" v-drag="[798,318,125,125,2]">
+<StickyNote v-click color="lime-light" width="125px" title="Handoff" v-drag="[735,316,125,125,2]">
 
 A written handoff file, not lossy auto-compaction.
 
