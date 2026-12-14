@@ -10,4 +10,6 @@ docs/work/<slug>/
 └── notes/     anything else worth keeping
 ```
 
+A work folder is deleted once its work is finished and nothing in it is still needed.
+
 See `.claude/agents/plan-writer.md` and `.claude/skills/save-plan/`.

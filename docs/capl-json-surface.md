@@ -38,6 +38,9 @@ The eleven rows form a fourth group:
 | 28 | `long restifyJsonReadBool(dword documentId, char path[], dword pathSize, long& value)` | 4 |
 | 29 | `long restifyJsonCountElements(dword documentId, char path[], dword pathSize, dword& elementCount)` | 4 |
 
+There is no strict string row (use `restifyJsonReadValue` with `valueType` 1) and
+no element-by-index row (use a path such as `/items/3`).
+
 The C++ translation layer (`src/mapping/json-text-api.h`) mirrors this table
 one-to-one: `ParseJsonDocument` (row 19), `CountJsonEntries` (row 20),
 `ReadJsonEntry` (row 21), `ReadJsonValue` (row 22), `DiscardJsonDocument`

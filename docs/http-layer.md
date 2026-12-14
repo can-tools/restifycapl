@@ -98,6 +98,14 @@ aborted or timed out. This affects only whichever thread called `Perform`
 -- never CANoe's realtime thread, since synchronous callers never run
 `Perform` from that context (see "Blocking calls are prohibited" below).
 
+## Response size cap
+
+`maxResponseBytes` defaults to 8 MiB (`kDefaultMaxResponseBytes`) and must be
+the same number on x86 and x64, otherwise `ResponseTooLarge` would fire at
+different inputs. The limit exists because the DLL runs inside CANoe's
+process: an x86 process has about 2 GB of address space by default, and an
+unbounded response could use it up.
+
 ## Cancel hook (Stage 11, CPP-28)
 
 `HttpRequest::cancelFlag` is an optional `std::atomic<bool>*`, defaulting to
@@ -158,6 +166,48 @@ This is accepted, not a bug to work around.
    reference to a cancel flag's target (see "Cancel hook" above) without
    this transport itself needing to know about threads.
 
+## Worker lifecycle of the async layer (decided during Stage 11)
+
+`AsyncEngine` (`src/http/async-operations.*`) runs requests on at most 8 worker
+threads. CANoe decides when the DLL is loaded and unloaded. The CAPL compiler also
+loads it and calls the exported function `caplDllGetTable4` to read the export
+table (see the comments in `cdll.h`). The following rules therefore hold:
+
+- **Nothing runs at load time.** The slot table is constructed on the first call of
+  any async function, no thread or module reference exists before the first
+  dispatch, and the project has no `DllMain` of its own.
+- **A worker holds a module reference.** Before `CreateThread`, the dispatching
+  thread takes one with `GetModuleHandleExW` and
+  `GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS`, without the pin flag. If the thread
+  cannot be created, the reference is released, the slot is freed and the dispatch
+  returns `-29`. References held are therefore never fewer than live workers, and
+  the DLL cannot be unloaded under a running worker.
+- **A worker ends only in `FreeLibraryAndExitThread`**, after it has released the
+  table lock. It ends when it has been idle for 30 seconds, or when a dispatch or
+  discard-all wakes it and no request is pending.
+- **The destructor of the slot table only frees memory.** It never waits, joins or
+  signals, because it runs inside the CRT's `DllMain` handling of
+  `DLL_PROCESS_DETACH`, under the loader lock. On unload no worker exists, since
+  every worker holds a module reference; at process exit the other threads have
+  already been terminated.
+- **Dispatch copies the whole request into the slot.** libcurl does not copy a
+  body passed with `CURLOPT_POSTFIELDS`, so the worker must send it from memory
+  that the slot owns.
+- **The table lock is never held across `Perform`.** Every slot change happens
+  under that one lock; the transfer runs outside it.
+- **No libcurl thread outlives `Perform`.** The easy handle is created and
+  destroyed inside `Perform` and `CURLOPT_QUICK_EXIT` is never set, so libcurl
+  joins its DNS threads during cleanup. Checked in the libcurl 8.21.0 source
+  (`lib/url.c`, `lib/multi.c`, `lib/thrdpool.c`); check it again when the pinned
+  version changes.
+- **Only dispatch and `restifyDiscardAllResponses` allocate or free on the
+  caller's thread.** Poll, await, read and single discard do not. A read or
+  discarded response keeps its memory until its slot is reused, discard-all runs
+  or the DLL is unloaded. At most 8 responses are held, each up to its request's
+  `maxResponseBytes`.
+
+When CANoe loads and unloads the DLL at runtime has not been observed.
+
 ## `skipTlsVerification` -- why it exists, and its bounds (Stage 9, CPP-4)
 
 `RequestOptions::skipTlsVerification` is a `bool` defaulting to `false`.
@@ -186,7 +236,7 @@ or through the pure predicates extracted from `CurlTransport::Perform` and
 `WriteCallback` (`WouldExceedResponseCap`, `ResolveTransferResult` in
 `http-client.cpp`). None of it has been driven by a real `curl_easy_perform`
 call over an actual network, and nothing in this repository does that today
--- see the deferred containerized-integration-testing initiative (OQ9).
+-- automated integration tests against a containerized server are not scheduled.
 
 - **Every row of the `CURLcode` -> `Status` mapping** (`MapCurlCode`,
   above). A unit test of the switch only proves the switch contains what it

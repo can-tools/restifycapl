@@ -10,9 +10,7 @@ lives, so the two never drift out of sync.
 `make`, vcpkg-built libcurl for both architectures, the pinned
 `json.hpp`). It never compiles project sources and must never grow into a
 second build system — `make` owns the build, this script only makes sure
-`make`'s dependencies are present. See
-`docs/work/capl-rest-dll-rebuild/plans/plan.md` for the authoritative spec
-this script implements.
+`make`'s dependencies are present.
 
 ## Running the script
 
@@ -469,7 +467,7 @@ To remove all eight variables:
 foreach ($a in 'X64','X86') { foreach ($n in 'PATH','INCLUDE','LIB','LIBPATH') { [Environment]::SetEnvironmentVariable("RESTIFY_MSVC_${a}_$n", $null, 'User') } }
 ```
 
-(found during Stage 12, D23)
+(found during Stage 12)
 
 ## Workflow lint tools (actionlint and shellcheck)
 

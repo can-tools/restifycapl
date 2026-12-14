@@ -41,7 +41,7 @@ Inline comments explain **why**, never **what** or **how** — the code already 
 
 Archival documents under `docs/` are **topic-scoped, never stage-scoped.** Each section carries a one-line breadcrumb — `(found during Stage 6, BPE-9)` — so stage attribution survives without fragmenting the topic.
 
-**Protected existing comments — protection covers substance, not identifiers.** These stay under this rule; any stage/task identifier they carry does not. The `Makefile`'s `/SUBSYSTEM:CONSOLE` and `make -n` trap comments are tier 3, blessed by plan.md §6a — the `make -n` trap runs to roughly 19 lines, a named, bounded exception to tier 3's own ≤10-line limit, kept because the bug it documents is real and non-obvious. `exports.cpp`'s CAPL naming-convention statement is required by plan.md §5 to live in the file being edited — trim it, but never remove it; its own `(Stage 5)` tag is not protected and comes out, while the statement itself stays.
+**Protected existing comments — protection covers substance, not identifiers.** These stay under this rule; any stage/task identifier they carry does not. The `Makefile`'s `/SUBSYSTEM:CONSOLE` and `make -n` trap comments are tier 3 — the `make -n` trap runs to roughly 19 lines, a named, bounded exception to tier 3's own ≤10-line limit, kept because the bug it documents is real and non-obvious. `exports.cpp`'s CAPL naming-convention statement must live in the file being edited — trim it, but never remove it; its own `(Stage 5)` tag is not protected and comes out, while the statement itself stays.
 
 ## Three documents, three audiences — do not let them duplicate each other
 
@@ -124,9 +124,8 @@ A function without parameters is written `long restifyFoo()`.
 - One example per operation group (sync, async, flattening, accessors),
   minimal and runnable — not a kitchen-sink demo file.
 - **Mandatory before writing any example:** verify the CAPL syntax used
-  against the official CANoe help, the same rule `capl-export-contract`
-  and the plan's Stage 11 (HUM-16) already establish for associative
-  fields. Do not trust a generated snippet's syntax without checking —
+  against the official CANoe help, associative fields included. Do not
+  trust a generated snippet's syntax without checking —
   an invented associative-field keyword was copied across many files in
   this project's previous iteration.
 - Use the exact CAPL-visible operation names fixed at Stage 5 (see

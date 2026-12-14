@@ -2,8 +2,8 @@
 
 Archival, CI-only rationale for `.github/workflows/ci.yml`,
 `.github/workflows/arch-pipeline.yml`, the `.github/actions/provision` and
-`.github/actions/export-table` composite actions, `auto-pr.yml` and
-`pages.yml`. Local
+`.github/actions/export-table` composite actions, `auto-pr.yml`,
+`bump-label.yml`, `release-pr.yml`, `tag-release.yml` and `pages.yml`. Local
 provisioning material (shallow clones, per-triplet install roots, the pinned
 vcpkg tool tag) lives in `docs/development-environment.md` and
 `scripts/setup-dev-env.ps1`'s `Repair-ShallowVcpkgClone` doc comment instead —
@@ -22,7 +22,8 @@ set up identically for build and test. `build` also has a version-check step
 that runs only when the caller passes a `release-version`; `ci.yml` passes
 none, so it is skipped there.
 
-The required status checks are two gate jobs in `ci.yml`, named exactly
+Two of the three required status checks are gate jobs in `ci.yml` (the third
+is `bump label`, described below), named exactly
 `build + test (x86)` and `build + test (x64)`. A gate needs its pipeline and
 passes only if the pipeline's result is `success`. It uses `if: always()`
 because a job whose `needs` did not succeed is skipped by default, and a
@@ -56,8 +57,11 @@ VS-bundled path. `$RUNNER_TEMP` is unique per runner, so each job (every
 job runs on its own runner) cannot collide with the others either. Fixed
 in commit `c11a5b6`.
 
-The activation action is now `TheMrMilchmann/setup-msvc-dev`. Its handling
-of `VCPKG_ROOT` is not verified, so the re-pin step is kept as a guard.
+The activation action is now `TheMrMilchmann/setup-msvc-dev`. Its source at
+the pinned commit exports every variable whose value `vcvarsall` changes, with
+no exclusion list, so it would overwrite `VCPKG_ROOT` in the same case (the
+bundled `dist/index.js`, which is what runs, was not read). The re-pin step is
+therefore kept as a guard.
 No `env:` block can replace it: with `ilammy/msvc-dev-cmd` it would just
 have been overwritten by the activation step a few lines later.
 
@@ -113,11 +117,12 @@ trigger filter and the `stage-branch` skill's naming convention.
 `ci.yml` also has a `workflow_dispatch` trigger without inputs. A dispatch on
 a branch runs the same jobs as a push and attaches `build + test (x86)` and
 `build + test (x64)` to that branch's tip commit, so a branch that no `push`
-filter covers can still get the required checks. Events created with
-`GITHUB_TOKEN` start no new runs except `workflow_dispatch` and
-`repository_dispatch`, and dispatching needs `actions: write`. A check from a
-dispatch is expected to satisfy the branch ruleset, which matches by name;
-this is to be confirmed on the first branch that relies on it.
+filter covers can still get checks with those names. Dispatching needs
+`actions: write`. According to the GitHub documentation ("Troubleshooting
+required status checks"), checks of a `workflow_dispatch` run do not satisfy a
+required status check in a branch ruleset. The release pull request therefore
+relies on its `pull_request` runs, which a user approves with "Approve
+workflows to run".
 
 ## `bash` steps run with `-e -o pipefail` (found during github-actions-optimization Stage 5)
 
@@ -130,7 +135,7 @@ the same line with `|| code=$?` (after `code=0`) or tested in an `if`. The
 `changelog.ps1` call it makes, `next-version` and `level` included, whose
 exit status 1 (nothing to release) is an expected case.
 
-## No concurrency block: every run completes (decided during Stage 14, OQ13)
+## No concurrency block: every run completes (decided during Stage 14)
 
 `ci.yml` has no `concurrency` block, so a later push never cancels an
 earlier run. A push to a branch with an open pull request starts two runs
@@ -146,7 +151,7 @@ commit SHA with a trailing `# vX.Y.Z` label; local references
 (`./.github/...`) are not pinned. The SHA is the commit the release tag
 points to, resolved with `git ls-remote` (the peeled `^{}` commit for
 annotated tags, not the tag object) and re-resolved independently in
-review. Updates are manual until Dependabot is set up.
+review. Updates are manual.
 
 `ci.yml` and `arch-pipeline.yml` set `permissions: contents: read` at
 workflow level, and every job in `arch-pipeline.yml` declares
@@ -312,7 +317,7 @@ environment must allow deployment from `main`. Without them `deploy` fails.
 
 `bump-label.yml` is a separate workflow with one job, named exactly `bump label`
 (`ubuntu-latest`, no checkout, `contents: read` and `pull-requests: read`, no
-third-party actions). It is meant to become a required check on `main`. The
+third-party actions). It is a required check on `main`. The
 result comes only from the step's exit code: the job has no `if:` and the
 workflow no path filter, because a skipped required check counts as passing.
 Every run evaluates, and a branch other than `release/next` is green at once.
@@ -324,8 +329,11 @@ removes a label.
 
 - Triggers: `pull_request` (`opened`, `synchronize`, `reopened`, `labeled`,
   `unlabeled`) and `workflow_dispatch`. The release bot dispatches it on
-  `release/next` after every rebuild, because events created with
-  `GITHUB_TOKEN` start no runs. A dispatch attaches the check to the tip SHA of
+  `release/next` after every rebuild, because its own label changes start no
+  run and the `pull_request` runs of its pull request wait for approval. A pull
+  request opened by `auto-pr.yml` gets no dispatch, so its `bump label` check
+  comes only from a `pull_request` run, and the first one waits for approval.
+  A dispatch attaches the check to the tip SHA of
   the branch it runs on. A label change made by a person on the release pull
   request starts a `pull_request` run that re-evaluates and lands on the head
   SHA. Label events cannot be filtered by label at the trigger, so a label
@@ -345,9 +353,6 @@ removes a label.
   group per branch and a newer run cancels an older one. `labeled` and
   `unlabeled` runs have a group per pull request and never cancel a running
   one, so the last label change is evaluated last.
-
-The `bump label` job is not a required check until the user adds it to the
-`main` ruleset after this workflow is on `main`; until then it is informational.
 
 ## The release bot dispatches checks and rewrites the body preview on label changes (decided during github-actions-optimization Stage 6c)
 
@@ -504,13 +509,10 @@ commit, because job `tag` checks for the highest valid `vX.Y.Z` tag on the
 commit before it does anything else; it then skips the four steps above like
 `tagged` and only repeats the dispatches.
 
-Events created with `GITHUB_TOKEN` start no workflow runs except
-`workflow_dispatch`, so the tag pushed by this job starts no `Release` run on
-its own; the dispatch is what starts it, and it is why `actions: write` is
-needed. First-run facts (that the dispatch of `release.yml` on a tag created
-seconds earlier succeeds on the first attempt, which workflow file version
-"Re-run jobs" uses) are not yet observed and are confirmed in the first
-automated release.
+A tag pushed with `GITHUB_TOKEN` starts no workflow run, so the tag pushed by
+this job starts no `Release` run on its own; the dispatch is what starts it,
+and it is why `actions: write` is needed. The dispatch is not retried.
+Which workflow file version "Re-run jobs" uses is not established.
 
 ## `ci.yml` never calls `scripts/setup-dev-env.ps1` (found during Stage 6/7, BPE-24)
 
