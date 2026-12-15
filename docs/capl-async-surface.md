@@ -9,6 +9,11 @@ Header-block grammar, `elcount()` usage and the binary-body caveat are
 shared with the sync surface and are not repeated here -- see
 `docs/capl-sync-surface.md`.
 
+Vector does not permit calling CAPL functions or callbacks from additional DLL
+threads and prescribes fetching their data from a CAPL `on timer` routine
+(`docs/vector-capl-dll-docs/CAPLExportTable.htm.md`). That is why results are
+polled, not delivered.
+
 ## `categoryName` scheme
 
 `docs/capl-sync-surface.md` names three `categoryName` groups. The `Async`
@@ -89,7 +94,7 @@ performs no text-level validation -- it assumes a fully-built, valid
    so this case cannot arise there.
 
 Only once every check above passes is an `HttpRequest` built and handed to
-`AsyncEngine::Dispatch`, which then applies D7's slot-table rules
+`AsyncEngine::Dispatch`, which then applies its slot-table rules
 (`NoFreeRequestSlot`, `-25`; `AsyncStartFailed`, `-29`) and writes
 `requestId` only on success. A non-zero `requestId` means the call
 returned `Ok`, and nothing else.
@@ -156,11 +161,13 @@ same reason given in `docs/capl-sync-surface.md`.
 
 ## Single discard (`restifyDiscardResponse`, row 17)
 
-Id matches a live slot: returns `0`. A `Pending` or `Complete` slot is
-freed immediately (`Consumed`); a `Running` slot is marked `Abandoned` and
-its cooperative cancel flag is set -- its worker drops the result once
-`Perform` returns and frees the slot itself. Otherwise: `-27`. Realtime-safe:
-it never allocates or frees on the caller's thread.
+Id matches a live slot: returns `0`. A `Pending` or `Complete` slot becomes
+`Consumed` at once: its id is no longer valid and the slot can take a new
+request, but its memory is kept until the slot is reused, discard-all runs or
+the DLL is unloaded. A `Running` slot is marked `Abandoned` and its cooperative
+cancel flag is set -- its worker drops the result once `Perform` returns and
+frees the slot itself. Otherwise: `-27`. Realtime-safe: it never allocates or
+frees on the caller's thread.
 
 ## Discard-all (`restifyDiscardAllResponses`, row 18)
 

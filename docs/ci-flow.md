@@ -2,7 +2,7 @@
 
 This file describes the CI/CD flow of the repository as it runs on `main`.
 
-The flow is made of seven workflows in `.github/workflows/` and two composite actions in `.github/actions/`.
+The flow is made of eight workflows in `.github/workflows/` and two composite actions in `.github/actions/`.
 
 | File | `name:` | What it does |
 |---|---|---|
@@ -13,6 +13,7 @@ The flow is made of seven workflows in `.github/workflows/` and two composite ac
 | `release-pr.yml` | Release PR | The release bot. Builds the `release/next` branch and its pull request, and keeps the `bump:*` label and the version preview in the pull request body up to date. |
 | `tag-release.yml` | Tag Release | The tagging bot. Tags a merged release commit on `main`, dispatches `release-pr.yml` on `main` and dispatches `release.yml` on the tag. |
 | `release.yml` | Release | On a tag ref: checks the tag, builds both DLLs, packs them and publishes the GitHub release. On another ref: builds and packs both DLLs and writes a preview of the next release, or the reason for none, to the job summary. |
+| `pages.yml` | Pages | Builds the slide deck in `presentation/` and, when the event is not a pull request, publishes it to GitHub Pages. |
 | `.github/actions/export-table/action.yml` | export-table | Composite action. Runs the export-table fixtures, checks `src/module/exports.cpp` and writes the job summary. `ci.yml` and `release.yml` use it. |
 | `.github/actions/provision/action.yml` | Provision build environment | Composite action. Activates MSVC, provisions the pinned vcpkg tool and the static dependencies, and places them where the Makefile expects them. `arch-pipeline.yml` uses it. |
 
@@ -66,6 +67,7 @@ flowchart LR
 | `release-pr.yml` | `push`, `workflow_dispatch`, `pull_request` | Push: branch `main`. Pull request: branches `main`, types labeled and unlabeled. | Job `build`: `group: release-pr-build`, `cancel-in-progress: false`. Job `labels`: `group: release-pr-labels`, `cancel-in-progress: false`. |
 | `tag-release.yml` | `push` | Push: branch `main`. | Job `tag`: `group: tag-release`, `cancel-in-progress: false`. |
 | `release.yml` | `push`, `workflow_dispatch` | Push: tags `v*.*.*`. | Workflow: `group: release-${{ github.ref }}`, `cancel-in-progress: false`. |
+| `pages.yml` | `push`, `pull_request`, `workflow_dispatch` | Push: branch `main`, paths `presentation/**` and `.github/workflows/pages.yml`. Pull request: `branches: [main]`, the same two paths. | Workflow: `group: pages`, `cancel-in-progress: false`. |
 | `arch-pipeline.yml` | `workflow_call` | Inputs: `arch` (required, x86 or x64) and `release-version` (optional; empty means a development build). |  |
 
 The two composite actions run as steps of jobs: `provision` in the jobs `build` and `test` of `arch-pipeline.yml`, `export-table` in the jobs `export-table` of `ci.yml` and `release.yml`.
@@ -77,6 +79,7 @@ Some jobs inside these workflows run only for part of the events:
 - In `tag-release.yml`, the job `classify` runs on every push to `main`. The job `tag` runs only when `classify` answered `tag` or `tagged`.
 - In `release.yml`, the mode is `tag` on a tag ref and `dry-run` on any other ref. The job `publish` runs only on a tag ref.
 - `bump-label.yml` does nothing and succeeds when the head branch is not `release/next`.
+- In `pages.yml`, the job `build` runs on every event. Its last step, which uploads the built site, and the job `deploy` run only when the event is not `pull_request`, so on a push or a dispatch.
 
 The jobs of `ci.yml` are `pipeline-x86` and `pipeline-x64` (both call `arch-pipeline.yml`), `gate-x86` (check `build + test (x86)`), `gate-x64` (check `build + test (x64)`), `export-table`, `changelog-fixtures` and `actionlint`.
 
@@ -107,7 +110,7 @@ The job `build` of `release-pr.yml` has `contents: write`, `pull-requests: write
 
 ### What starts CI on a working branch
 
-A push to a working branch matches the push filter of `ci.yml` and starts a `push` run. The same push starts `auto-pr.yml`, which, when both guards answer `true`, opens the draft pull request with `gh pr create` and `GH_TOKEN` set to `secrets.GITHUB_TOKEN`. `ci.yml` also starts on `pull_request`; its trigger is `branches: [main]`, so it runs on the default activity types `opened`, `synchronize` and `reopened`. A later push to the branch while a pull request with base `main` and the branch as head is open is a push to the head branch of that pull request; it starts a `push` run and a `pull_request` run of `ci.yml`. `bump-label.yml` lists `opened`, `synchronize` and `reopened`, the three default activity types, so the same push also starts a run of `bump-label.yml`.
+A push to a working branch matches the push filter of `ci.yml` and starts a `push` run. The same push starts `auto-pr.yml`, which, when both guards answer `true`, opens the draft pull request with `gh pr create` and `GH_TOKEN` set to `secrets.GITHUB_TOKEN`. `ci.yml` also starts on `pull_request`; its trigger is `branches: [main]`, so it runs on the default activity types `opened`, `synchronize` and `reopened`. A later push to the branch while a pull request with base `main` and the branch as head is open is a push to the head branch of that pull request; it starts a `push` run and a `pull_request` run of `ci.yml`. `bump-label.yml` lists `opened`, `synchronize` and `reopened`, the three default activity types, so the same push also starts a run of `bump-label.yml`. `pages.yml` starts on the same three activity types when a pull request with base `main` changes a file under `presentation/` or the file `.github/workflows/pages.yml`.
 
 ## Branches, pull request titles and release levels
 
@@ -2065,6 +2068,40 @@ The step does these things in this order:
 
 - It prints `::error::$msg` and appends `$msg` to the job summary.
 
+## Pages (`pages.yml`)
+
+`pages.yml` has the `name:` Pages. It builds the slide deck in `presentation/`. When the event is not `pull_request`, it also publishes the built site to GitHub Pages.
+
+### Trigger, permissions and concurrency
+
+- The events are `push` to the branch `main`, `pull_request` with `branches: [main]`, and `workflow_dispatch`.
+- The events `push` and `pull_request` both have the path filter `presentation/**` and `.github/workflows/pages.yml`.
+- The workflow has `permissions: contents: read`.
+- The workflow has the concurrency `group: pages` with `cancel-in-progress: false`.
+
+### Jobs
+
+- The workflow has two jobs, `build` and `deploy`. Both run on `ubuntu-latest`.
+- The job `build` has five steps and the job `deploy` has one.
+- Third-party actions in the file: `actions/checkout` with the label `# v7.0.1`, `actions/setup-node` with `# v7.1.0`, `actions/upload-pages-artifact` with `# v5.0.0` and `actions/deploy-pages` with `# v5.0.1`, each pinned by SHA.
+
+### Job `build`
+
+- The permissions are `contents: read`.
+- The `run:` steps of the job run in the directory `presentation`.
+- Step 1 is `actions/checkout`.
+- Step 2 is `actions/setup-node` with `node-version: 24`, `cache: npm` and `cache-dependency-path: presentation/package-lock.json`.
+- Step 3 runs `npm ci`.
+- Step 4 runs `npm run build`. In `presentation/package.json` the script `build` is `slidev build --base /restifycapl/ --out dist`.
+- Step 5 is `actions/upload-pages-artifact` with the path `presentation/dist`. It runs only if `github.event_name != 'pull_request'`.
+
+### Job `deploy`
+
+- The job has `needs: build` and runs only if `github.event_name != 'pull_request'`.
+- The permissions are `pages: write` and `id-token: write`.
+- The environment is `github-pages`. Its URL is the output `page_url` of the step `deployment`.
+- The one step has the id `deployment` and is `actions/deploy-pages`.
+
 ## What a person does
 
 This section lists the events that a person makes, in the order of a release, and what the workflows do on each.
@@ -2080,6 +2117,7 @@ This section lists the events that a person makes, in the order of a release, an
 - The next rebuild of `release/next` that is not skipped replaces a single `bump:*` label that differs from the computed one (and comments), rewrites the pull request description, resets the checklist and overwrites commits pushed to `release/next` by hand.
 - When no release pull request is open, the next run of the job `build` of `release-pr.yml` that reaches the step "Build the release/next commit" opens a new one: the skip needs exactly one open release pull request, and the step "Open or update the release pull request" creates the pull request when none is open.
 - On the push of a release commit, `release-pr.yml` also runs. While the release commit is faithful, is the tip of `main` and has no tag, its step "Wait for the tag of a merged release commit" answers `waiting` and the later steps of the job `build` are skipped.
+- A new commit on `main` that changes a file under `presentation/` or the file `.github/workflows/pages.yml` starts `pages.yml`, which builds the slide deck and publishes it. A pull request with base `main` that changes one of these files starts `pages.yml` too; that run only builds the slide deck.
 
 ### Dispatches and tag pushes the files accept
 
@@ -2090,6 +2128,7 @@ This section lists the events that a person makes, in the order of a release, an
 | A dispatch of `release-pr.yml` | The job `build` runs the same steps as on a push. The step "Build the release/next commit" writes `skip=false`, because it writes `skip=true` only for the event `push`. |
 | A dispatch of `release.yml` on a ref that is not a tag | The mode is `dry-run`: the jobs `validate` to `attest` run, the job `publish` is skipped, and the step "Preview the next release" writes the preview of the next release to the job summary. |
 | A dispatch of `release.yml` on a tag, or a push of a tag `v*.*.*` | The mode is `tag`: the step "Validate the tag" checks the tag, and the job `publish` runs. |
+| A dispatch of `pages.yml` on any ref | The job `build` builds the slide deck of that ref and uploads the site. The job `deploy` starts after it; the environment `github-pages` allows a deployment only from the branch `main`. |
 
 ## When something fails
 
@@ -2169,6 +2208,13 @@ The tables list, for each workflow, the steps that end with a non-zero exit code
 | `release.yml`, job `publish`, step "Make the release public" | `gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false` ends with a non-zero exit code. | The output of `gh release edit`. | A dispatch of `release.yml` on the tag in which `gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG"` succeeds ends the step "Validate the tag" with `::error::a published release for $TAG already exists; never move a published tag`. A dispatch in which it fails with `HTTP 404` in its error output passes the step "Validate the tag", and the step "Delete a leftover draft for the tag" deletes each draft whose `tag_name` is the tag. |
 | `release.yml`, job `publish`, step "Say what state the release is in" | The step has `if: failure()`. | The step sets `msg` by the exit status of `gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG"`, which it runs with its output and error output discarded: for exit status 0 it is `The release for $TAG is public. Never move the tag; fix forward through a fix/ pull request and the next version.` and otherwise `Nothing is public for $TAG. Re-run the failed jobs for a transient failure. For a defect, the tag stays and its name is never reused: fix it through a fix/ pull request and release the next version; the draft may be deleted.` The step prints `::error::$msg` and appends `$msg` to the job summary. | A dispatch of `release.yml` on the tag runs in mode `tag`, and its step "Delete a leftover draft for the tag" deletes each draft whose `tag_name` is the tag. |
 
+### Pages
+
+| Workflow / job / steps | Outcome | What the files write | What a later run does |
+|---|---|---|---|
+| `pages.yml`, job `build`, steps `npm ci` and `npm run build` | The command ends with a non-zero exit code. | The output of `npm`. The job `deploy` has `needs: build`. | A push to `main` or a pull request with base `main` that changes a file under `presentation/` or `.github/workflows/pages.yml`, or a dispatch of `pages.yml`, runs the job `build` again. |
+| `pages.yml`, job `deploy`, step `deployment` | `actions/deploy-pages` fails. | The output of the action. | A dispatch of `pages.yml` on `main`, or a push to `main` that changes a file under `presentation/` or `.github/workflows/pages.yml`, runs the jobs `build` and `deploy` again. |
+
 ## Settings outside the files
 
 The facts in this section come from the repository settings, from decisions of the repository owner, from the GitHub documentation and from the Git documentation, not from the files of the repository. Each row states its source.
@@ -2180,7 +2226,7 @@ The facts in this section come from the repository settings, from decisions of t
 | Ruleset `main` | The repository has exactly one ruleset; its name is `main`, its target is branches, it applies to the default branch (`main`), its enforcement is active. | The rules of the ruleset `main` apply to the branch `main`. | read from the repository ruleset |
 | Ruleset rule 'Restrict deletions' and rule 'Block force pushes' | Both are present. | `release.yml` requires the tagged commit to be an ancestor of `origin/main`; the ruleset rejects a deletion of `main` and a push to `main` that is not a fast forward. | read from the repository ruleset |
 | Ruleset rule 'Require a pull request before merging' | Present; required approving reviews: 0; dismiss stale reviews on push: off; require review from code owners: off; require approval of the most recent push: off; require conversation resolution: off; allowed merge methods: merge, squash and rebase. | A pull request is needed for a change to reach `main`. `scripts/ci/changelog.ps1` reads the type of a change and the pull request number only from a subject that ends in ` (#N)`, the form of a squash-merge subject. | read from the repository ruleset |
-| Ruleset rule 'Require status checks to pass' | Required checks are `build + test (x64)`, `build + test (x86)` and `bump label`, each from the GitHub Actions app; 'Require branches to be up to date before merging' is on; 'Do not require status checks on creation' is off. | The checks `build + test (x64)` and `build + test (x86)` come from the jobs `gate-x64` and `gate-x86` of `ci.yml`; the check `bump label` comes from the job of `bump-label.yml`; the jobs `export-table`, `changelog-fixtures` and `actionlint` of `ci.yml` are not among the required checks. | read from the repository ruleset |
+| Ruleset rule 'Require status checks to pass' | Required checks are `build + test (x64)`, `build + test (x86)` and `bump label`, each from the GitHub Actions app; 'Require branches to be up to date before merging' is on; 'Do not require status checks on creation' is off. | The checks `build + test (x64)` and `build + test (x86)` come from the jobs `gate-x64` and `gate-x86` of `ci.yml`; the check `bump label` comes from the job of `bump-label.yml`; the jobs `export-table`, `changelog-fixtures` and `actionlint` of `ci.yml` and the jobs `build` and `deploy` of `pages.yml` are not among the required checks. | read from the repository ruleset |
 | Rules for other branches | The ruleset `main` includes only the default branch (`~DEFAULT_BRANCH`). The rules that the API returns for the branch `release/next` and for the branch `feat/example` are an empty list. | `release-pr.yml` pushes `release/next` with `--force-with-lease` and deletes it with `git push origin --delete release/next`; `ci.yml` and `auto-pr.yml` start on a push to a working branch (`feat/`, `stage/`, `chore/`, `fix/`, `docs/`). These branches are outside the ruleset `main`. | read from the repository ruleset and from the rules of the branches `release/next` and `feat/example` |
 | Rules for tags | The repository has one ruleset; its target is branches. | `tag-release.yml` pushes the tag `vX.Y.Z` with `git push origin "refs/tags/$TAG"`; the tag is outside the ruleset `main`. | read from the repository rulesets; confirmed by the repository owner |
 | Where the rules come from | The rules of the repository's branches and tags come from the ruleset `main` alone, with no classic branch protection and no organization ruleset. | Every rule in this table comes from the ruleset `main`. | confirmed by the repository owner |
@@ -2188,6 +2234,8 @@ The facts in this section come from the repository settings, from decisions of t
 | Default commit message for squash merging | The pull request title. | The subject of a squash-merge commit is the pull request title followed by ` (#N)`; the squash commit of the release pull request has the subject `release/next (#N)`, by which `release-pr.yml` and `tag-release.yml` recognise a release commit. | confirmed by the repository owner |
 | 'Allow GitHub Actions to create and approve pull requests' | On. | `auto-pr.yml` and `release-pr.yml` open pull requests with `gh pr create` and `GITHUB_TOKEN`. | confirmed by the repository owner |
 | Automatic deletion of head branches after a merge | On. | After a merge the head branch is deleted, `release/next` included; `release-pr.yml` pushes it again with an empty expected value for `--force-with-lease`. | confirmed by the repository owner |
+| Source of GitHub Pages | GitHub Actions. | The job `deploy` of `pages.yml` publishes the site with `actions/deploy-pages`. | confirmed by the repository owner |
+| Environment `github-pages` | Only the branch `main` is allowed. | The job `deploy` of `pages.yml` runs in the environment `github-pages`. | read from the GitHub API |
 
 ### Decisions of the repository owner
 
@@ -2198,16 +2246,17 @@ The facts in this section come from the repository settings, from decisions of t
 | Nobody edits the title of a pull request. | The title stays the branch name set by `auto-pr.yml`, or `release/next`, so the subject of the squash commit keeps the prefix from which the type is read. | confirmed by the repository owner |
 | A manual tag push is not a supported way to release. | A manual release run is a dispatch of `release.yml` on an existing tag; on a tag ref `release.yml` runs in mode `tag`. | confirmed by the repository owner |
 | The intended repair for a failed run of `tag-release.yml` is to re-run that run from the Actions page. | In the waiting state, the step 'Wait for the tag of a merged release commit' of `release-pr.yml` names this re-run in its notice and in its step summary. | confirmed by the repository owner |
+| A person approves the waiting workflow runs of the pull requests opened by the bots with 'Approve workflows to run'. | The `pull_request` runs of `ci.yml` and `bump-label.yml` on the release pull request and on the pull requests opened by `auto-pr.yml` run after the approval. | confirmed by the repository owner |
 
 ### Behaviour stated by the GitHub and Git documentation
 
 | Subject | What the documentation states | What the workflows depend on it for | Source |
 |---|---|---|---|
 | Re-run of a run | "You can re-run a workflow run, all failed jobs in a workflow run, or specific jobs in a workflow run up to 30 days after its initial run." and "The workflow will also use the same `GITHUB_SHA` (commit SHA) and `GITHUB_REF` (git ref) of the original event that triggered the workflow run." and "A workflow run can be re-run a maximum of 50 times. This limit includes both full re-runs and re-runs of a subset of jobs." and "Re-runs use the privileges of the actor who initially triggered the workflow, not the privileges of the actor who initiated the re-run." | The step 'Wait for the tag of a merged release commit' of `release-pr.yml` names a re-run of the failed `tag-release.yml` run in its notice and step summary, and the step 'Say what state the release is in' of `release.yml` names a re-run of the failed jobs as the repair for a transient failure; the re-run uses the commit of the original run. | GitHub documentation |
-| Re-run of failed jobs | "Re-run all of the failed jobs and their dependent jobs in a workflow run using the `id` of the workflow run." | `release.yml` has dependent jobs (`assemble`, `attest`, `publish`). | GitHub documentation |
+| Re-run of failed jobs | "Re-run all of the failed jobs and their dependent jobs in a workflow run using the `id` of the workflow run." and "Jobs that aren't included keep their outputs from the previous attempt, which the newly run jobs can use." | `release.yml` has dependent jobs (`assemble`, `attest`, `publish`). | GitHub documentation |
 | Status check functions | "A default status check of `success()` is applied unless you include one of these functions." and "Returns `true` when all previous steps have succeeded." (success) and "Returns `true` when any previous step of a job fails. If you have a chain of dependent jobs, `failure()` returns `true` if any ancestor job fails." (failure) and "Returns `true` if the workflow was canceled." (cancelled) and "Causes the step to always execute, and returns `true`, even when canceled." (always) | The step 'Say what state the release is in' of `release.yml` has `if: failure()`; the jobs `gate-x86` and `gate-x64` of `ci.yml` and the two steps of the action `export-table` have `if: always()`; a step of the job `export-table` of `release.yml` has `if: ${{ !cancelled() && steps.table.outputs.markdown-path != '' }}`. | GitHub documentation |
-| Dependent jobs | "If a job fails or is skipped, all jobs that need it are skipped unless the jobs use a conditional expression that causes the job to continue." | The job `assemble` needs `validate`, `pipeline-x86`, `pipeline-x64` and `export-table`; the job `attest` needs `assemble`; the job `publish` needs `validate`, `export-table`, `assemble` and `attest`. The jobs `pipeline-x86`, `pipeline-x64` and `export-table` need `validate`. | GitHub documentation |
-| Concurrency | "This means that there can be at most one running job or workflow in a concurrency group at any time." and "By default, any existing `pending` job or workflow in the same concurrency group will be canceled and the new queued job or workflow will take its place." and "To also cancel any currently running job or workflow in the same concurrency group, specify `cancel-in-progress: true`." | The groups `release-pr-build` and `release-pr-labels` of `release-pr.yml`, the group `tag-release` of `tag-release.yml` and the group `release-${{ github.ref }}` of `release.yml` have `cancel-in-progress: false`. | GitHub documentation |
+| Dependent jobs | "If a job fails or is skipped, all jobs that need it are skipped unless the jobs use a conditional expression that causes the job to continue." | The job `assemble` needs `validate`, `pipeline-x86`, `pipeline-x64` and `export-table`; the job `attest` needs `assemble`; the job `publish` needs `validate`, `export-table`, `assemble` and `attest`. The jobs `pipeline-x86`, `pipeline-x64` and `export-table` need `validate`. The job `deploy` of `pages.yml` needs `build`. | GitHub documentation |
+| Concurrency | "This means that there can be at most one running job or workflow in a concurrency group at any time." and "By default, any existing `pending` job or workflow in the same concurrency group will be canceled and the new queued job or workflow will take its place." and "To also cancel any currently running job or workflow in the same concurrency group, specify `cancel-in-progress: true`." | The groups `release-pr-build` and `release-pr-labels` of `release-pr.yml`, the group `tag-release` of `tag-release.yml`, the group `release-${{ github.ref }}` of `release.yml` and the group `pages` of `pages.yml` have `cancel-in-progress: false`. | GitHub documentation |
 | Check runs of a `workflow_dispatch` run | "For checks created by workflow jobs to be evaluated for a pull request, the workflow run must be triggered by one of these events: `push`, `pull_request`, `pull_request_review`, `pull_request_target`, `deployment`, `deployment_status`" and "For example, if a workflow is triggered by `workflow_dispatch` on a pull request's head branch, checks reported by its jobs do not appear in the pull request's checks section. Even if the checks pass for the head commit, they do not satisfy a required status check in a branch ruleset." | The step 'Dispatch CI and the bump label check on release/next' of `release-pr.yml` starts `ci.yml` and `bump-label.yml` on `release/next` with `gh workflow run`, that is by `workflow_dispatch`; the ruleset requires the checks `build + test (x64)`, `build + test (x86)` and `bump label`. | GitHub documentation |
 | Required checks and the latest commit | "Required checks must pass on the latest commit SHA. Checks from earlier commits don't satisfy the requirement." and "Successful check statuses are `success`, `skipped`, and `neutral`." | The required checks are evaluated on the head commit of the release pull request. | GitHub documentation |
 | 'Require branches to be up to date before merging' | "The topic branch **must** be up to date with the base branch before merging." | The ruleset `main` has 'Require branches to be up to date before merging' on. | GitHub documentation |
@@ -2216,7 +2265,7 @@ The facts in this section come from the repository settings, from decisions of t
 | Squash merge | "Pull requests with squashed commits are merged using the fast-forward option." and "Squashing turns all commits in the pull request into one commit on the base branch." | A release commit is faithful only when its parent and tree equal those of the head commit of the release pull request. | GitHub documentation |
 | Squash merge message | "The default message uses the commit title and message if the pull request contains only 1 commit, or the pull request title and list of commits if the pull request contains 2 or more commits. You can also choose to use just the pull request title, the pull request title and commit details, or the pull request title and description." | The subject of a squash commit depends on this setting; the default of the repository is the pull request title (confirmed by the repository owner). | GitHub documentation |
 | Events of the `GITHUB_TOKEN` | "When you use the repository's `GITHUB_TOKEN` to perform tasks, events triggered by the `GITHUB_TOKEN` will not create a new workflow run, with the following exceptions:" and "`workflow_dispatch` and `repository_dispatch` events always create workflow runs." and "`pull_request` events with the `opened`, `synchronize`, or `reopened` activity types: when a workflow using `GITHUB_TOKEN` creates or updates a pull request, the resulting `pull_request` event creates workflow runs in an **approval-required** state. The pull request displays a banner in the merge box, and a user with write access to the repository can start the runs by selecting **Approve workflows to run**. Other `pull_request` activity types (such as `labeled`, `edited`, or `closed`) do not create workflow runs. This prevents recursive workflow runs while still allowing CI workflows to run on pull requests created by automation." and "If you need workflow runs from workflow-created pull requests to execute without requiring approval, use a GitHub App installation access token or a personal access token instead of `GITHUB_TOKEN` when creating or updating the pull request." and "For all other events, this behavior prevents you from accidentally creating recursive workflow runs. For example, if a workflow run pushes code using the repository's `GITHUB_TOKEN`, a new workflow will not run even when the repository contains a workflow configured to run when `push` events occur." and "Once a workflow has run at least once, you can dispatch it against any branch or tag via the GitHub API or GitHub CLI." and "The git reference for the workflow. The reference can be a branch or tag name." | The bot dispatches workflows with `gh workflow run` on `main`, on `release/next` and on the tag, and a dispatch by the `GITHUB_TOKEN` starts a run. `auto-pr.yml` and `release-pr.yml` open pull requests with `gh pr create`, and `release-pr.yml` changes the `bump:*` labels of the release pull request with `gh pr edit`, each with `GH_TOKEN` set to the `GITHUB_TOKEN`. `release-pr.yml` pushes `release/next`, the head of the release pull request, and `tag-release.yml` pushes the tag, each with `git push`. | GitHub documentation |
-| Default activity types of `pull_request` | "By default, a workflow only runs when a `pull_request` event's activity type is `opened`, `synchronize`, or `reopened`." and "Runs your workflow when activity on a pull request in the workflow's repository occurs. For example, if no activity types are specified, the workflow runs when a pull request is opened or reopened or when the head branch of the pull request is updated." | The `pull_request` trigger of `ci.yml` is `branches: [main]`; `bump-label.yml` lists `opened`, `synchronize`, `reopened`, `labeled` and `unlabeled`, and `release-pr.yml` lists `labeled` and `unlabeled`. `auto-pr.yml` opens the draft pull request with `--head "${BRANCH}"`, so a later push to the working branch is a push to the head branch of that pull request. | GitHub documentation |
+| Default activity types of `pull_request` | "By default, a workflow only runs when a `pull_request` event's activity type is `opened`, `synchronize`, or `reopened`." and "Runs your workflow when activity on a pull request in the workflow's repository occurs. For example, if no activity types are specified, the workflow runs when a pull request is opened or reopened or when the head branch of the pull request is updated." | The `pull_request` trigger of `ci.yml` is `branches: [main]`, and that of `pages.yml` is `branches: [main]` with two paths; `bump-label.yml` lists `opened`, `synchronize`, `reopened`, `labeled` and `unlabeled`, and `release-pr.yml` lists `labeled` and `unlabeled`. `auto-pr.yml` opens the draft pull request with `--head "${BRANCH}"`, so a later push to the working branch is a push to the head branch of that pull request. | GitHub documentation |
 | Releases by tag | "Get a published release with the specified tag." and "Information about published releases are available to everyone. Only users with push access will receive listings for draft releases." | The jobs `validate` and `publish` of `release.yml` and the job `tag` of `tag-release.yml` look up `releases/tags/<tag>`; the steps 'Delete a leftover draft for the tag' and 'Verify the draft' of `publish` list the releases. | GitHub documentation |
 | Retention | "By default, GitHub stores build logs and artifacts for 90 days, and this retention period can be customized." | The artifacts of a run of `release.yml` are used by its later jobs. | GitHub documentation |
 | Git push with a lease | "`--force-with-lease=<refname>:<expect>` will protect `<refname>` (alone), if it is going to be updated, by requiring its current value to be the same as the specified value `<expect>` (which is allowed to be different from the remote-tracking branch we have for the refname, or we do not even have to have such a remote-tracking branch when this form is used)." and "If `<expect>` is the empty string, then the named ref must not already exist." | The step 'Push release/next' of `release-pr.yml` pushes `release/next` with `--force-with-lease="release/next:${EXPECTED}"`, where `EXPECTED` is empty when the remote branch does not exist. | Git documentation (git push) |
@@ -2228,11 +2277,10 @@ The facts in this section come from the repository settings, from decisions of t
 | Subject | What is not established | What depends on it |
 |---|---|---|
 | Bypass list of the ruleset `main` | Which actors are on it; it is not readable without authentication. | Which actors the rules of the ruleset `main` apply to. |
-| Check runs of a `workflow_dispatch` run on `release/next` | Whether the checks of the runs that `release-pr.yml` dispatches on `release/next` satisfy the required checks of the release pull request in this repository. The documentation states: "Even if the checks pass for the head commit, they do not satisfy a required status check in a branch ruleset." | The required checks `build + test (x64)`, `build + test (x86)` and `bump label` of the release pull request. |
-| `pull_request` runs of pull requests opened or updated with the `GITHUB_TOKEN` | Whether, in this repository, the `pull_request` events that `auto-pr.yml` creates by opening a draft pull request, and that `release-pr.yml` creates by opening the release pull request or by pushing `release/next`, create runs of `ci.yml` and `bump-label.yml`; whether such runs are approved and run; and whether their check runs count for the required checks. | The required checks `build + test (x86)`, `build + test (x64)` and `bump label` of the release pull request and of the pull requests opened by `auto-pr.yml`. |
+| Two runs of one workflow on the same commit | Which check run counts when a `workflow_dispatch` run and a `pull_request` run of the same workflow report the same check name on one commit. | The required checks `build + test (x64)`, `build + test (x86)` and `bump label` of the release pull request. |
 | Merge methods enabled in the repository settings (the repository-level switches) | They are not readable without authentication. | The subject of the commit on `main`. |
 | Artifact and log retention period set for the repository | It is not readable without authentication (the documented default is 90 days). | Re-run of failed jobs of `release.yml` after the artifacts expired. |
-| Behaviour of a re-run | Which version of the workflow file a re-run uses; whether a re-run keeps the event of the original run; whether 'Re-run failed jobs' reuses the outputs and artifacts of the jobs that succeeded; whether a re-run of a `workflow_dispatch` run uses the same inputs. | The repair by re-run. |
+| Behaviour of a re-run | Which version of the workflow file a re-run uses; whether a re-run keeps the event of the original run; whether 'Re-run failed jobs' reuses the artifacts of the jobs that succeeded; whether a re-run of a `workflow_dispatch` run uses the same inputs. | The repair by re-run. |
 | Status values for cancelled and skipped work | The value of `failure()` for a cancelled step or run. | The step 'Say what state the release is in'. |
 | Lookup of a draft release by tag | Whether the lookup `releases/tags/<tag>` returns `HTTP 404` for a release that is still a draft; whether a just-created draft is listed at once. | The step 'Verify the draft' of the job `publish`, the step 'Dispatch the release on the tag' of `tag-release.yml`, and the step 'Delete a leftover draft for the tag'. |
 | Parent of a squash commit | Whether the squash commit always has the tip of `main` at the merge time as its only parent. | The faithfulness of a release commit. |

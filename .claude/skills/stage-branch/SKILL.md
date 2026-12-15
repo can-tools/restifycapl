@@ -8,8 +8,7 @@ description: Branch-naming convention and create-and-push procedure for starting
 Owner: `build-pipeline-engineer` (file content). Any agent starting a new
 unit of work invokes this skill — `cpp-implementer` for a stage,
 `build-pipeline-engineer` for a `chore/` branch, `test-engineer` for a
-test-only branch. See `docs/work/capl-rest-dll-rebuild/plans/plan.md` for
-the full branching strategy this skill is one piece of.
+test-only branch.
 
 **Requires `.claude/settings.json`'s allowlist.** This skill's
 create-and-push actions only work once `.claude/settings.json` allows
@@ -107,7 +106,8 @@ rebase exception under Guardrails below instead of a retarget.
   Export-table stages are strictly serialized: a stale branch reordering
   the export table on merge is a silent, runtime-only defect that no
   compiler catches.
-- **Stage branches should not edit `plan.md`.** Keep plan revisions on their
-  own `docs/plan-vNN` branch to avoid `plan.md` becoming a conflict hotspot.
+- **Update `plan.md` only in the last commit of the branch**, before the pull
+  request is marked Ready for review. It holds only the current state, rules in
+  force and open work.
 - **Merging is human-only**, regardless of what this skill or `auto-pr.yml`
   automate. No agent merges a PR, ever.
