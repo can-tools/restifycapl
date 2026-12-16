@@ -230,8 +230,7 @@ Confirmed items:
 - There are no name clashes and no CAPL keyword is used as an identifier;
   `key` is a CAPL keyword.
 
-Not yet verified, because each needs a running measurement and is pending a
-CANoe licence:
+Not yet verified, because each needs a running measurement:
 
 1. The `#if X64` branch loads the x64 DLL from `capl\includes\dll\win-x64\`.
 2. User-defined functions in a `.cin` accept reference parameters

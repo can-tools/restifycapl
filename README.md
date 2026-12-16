@@ -34,7 +34,6 @@ Native Windows DLL for Vector CANoe that gives CAPL scripts synchronous and asyn
 - [Installation and download](#installation-and-download)
 - [Usage from CAPL](#usage-from-capl)
 - [Writing JSON in CAPL source](#writing-json-in-capl-source)
-- [Operations](#operations)
 - [CAPL framework (preliminary)](#capl-framework-preliminary)
 - [Development and testing](#development-and-testing)
 - [Roadmap](#roadmap)
@@ -196,6 +195,8 @@ See [`docs/capl-async-surface.md`](docs/capl-async-surface.md) for the full sign
 
 </details>
 
+The examples use only a few functions. The full list, with signatures, limits and status codes, is in the reference documents: [`docs/capl-framework.md`](docs/capl-framework.md) (every function with its CAPL wrapper), [`docs/capl-sync-surface.md`](docs/capl-sync-surface.md), [`docs/capl-async-surface.md`](docs/capl-async-surface.md), [`docs/capl-json-surface.md`](docs/capl-json-surface.md) and [`docs/status-codes.md`](docs/status-codes.md).
+
 TODO: link to runnable examples/ once they exist.
 
 ## Writing JSON in CAPL source
@@ -241,66 +242,9 @@ Neither form has been verified at runtime in CANoe. For form B in particular, wh
 
 Rules, status codes and the conversion details are in [`docs/json-flatten.md`](docs/json-flatten.md) ("Input notation") and [`docs/capl-json-surface.md`](docs/capl-json-surface.md).
 
-## Operations
-
-**Common**
-
-| Operation | Purpose |
-|---|---|
-| `restifyReadVersion` | Returns this DLL's build-version string. |
-
-**Sync** (blocking — Measurement Setup or test nodes only)
-
-| Operation | Purpose |
-|---|---|
-| `restifyGetSync` | Blocking HTTP GET. |
-| `restifyDeleteSync` | Blocking HTTP DELETE. |
-| `restifyPostSync` | Blocking HTTP POST with a request body. |
-| `restifyPutSync` | Blocking HTTP PUT with a request body. |
-| `restifyPatchSync` | Blocking HTTP PATCH with a request body. |
-| `restifyRequestSync` | Blocking HTTP request for any method, with explicit timeouts and a response-size cap. |
-
-**Async** (non-blocking dispatch, safe from Simulation Setup unless noted)
-
-| Operation | Purpose |
-|---|---|
-| `restifyGetAsync` | Dispatches a non-blocking HTTP GET. |
-| `restifyDeleteAsync` | Dispatches a non-blocking HTTP DELETE. |
-| `restifyPostAsync` | Dispatches a non-blocking HTTP POST with a request body. |
-| `restifyPutAsync` | Dispatches a non-blocking HTTP PUT with a request body. |
-| `restifyPatchAsync` | Dispatches a non-blocking HTTP PATCH with a request body. |
-| `restifyRequestAsync` | Dispatches a non-blocking HTTP request for any method, with explicit timeouts and a response-size cap. |
-| `restifyPollResponse` | Checks, without blocking, whether a dispatched request is still running or has completed. |
-| `restifyAwaitResponse` | Blocks until a dispatched request completes or a timeout elapses (not realtime-safe). |
-| `restifyReadResponse` | Copies a completed response's body into the caller's buffer, without blocking. |
-| `restifyDiscardResponse` | Releases a single dispatched request's slot, without blocking. |
-| `restifyDiscardAllResponses` | Releases every dispatched request's slot at once; frees memory on the caller's thread (not realtime-safe). |
-
-Full signature tables and status codes: [`docs/capl-sync-surface.md`](docs/capl-sync-surface.md), [`docs/capl-async-surface.md`](docs/capl-async-surface.md), [`docs/status-codes.md`](docs/status-codes.md).
-
-**Json** (parse a JSON text, then read the flattened entries or single typed values)
-
-| Operation | Purpose |
-|---|---|
-| `restifyJsonParse` | Parses JSON text, flattens it and stores it under a document id. |
-| `restifyJsonCountEntries` | Returns how many flattened entries a document holds. |
-| `restifyJsonReadEntry` | Copies one entry's key (a JSON Pointer) and value text by index and reports its value type. |
-| `restifyJsonReadValue` | Copies the value text at a JSON Pointer path and reports its value type. |
-| `restifyJsonDiscardDocument` | Releases a single document. |
-| `restifyJsonDiscardAllDocuments` | Releases every document and reports how many were released. |
-| `restifyJsonNormalize` | Converts apostrophe-quoted JSON strings to standard JSON and checks the result, ready to use as a request body. |
-| `restifyJsonReadLong` | Reads the value at a JSON Pointer path as a `long`; a whole-valued number such as `5.0` is accepted, a fractional or out-of-range number is rejected. |
-| `restifyJsonReadDouble` | Reads the value at a JSON Pointer path as a floating-point number (a CAPL `float`, passed by reference). |
-| `restifyJsonReadBool` | Reads the value at a JSON Pointer path as a boolean, returned as `1` (`true`) or `0` (`false`). |
-| `restifyJsonCountElements` | Returns how many elements the array at a JSON Pointer path holds; arrays only. |
-
-The typed reads are strict: a JSON value is never converted from another type, so the string `"42"` is not read as a number and `0`/`1` is not read as a boolean. Read the text with `restifyJsonReadValue` and convert it yourself if you need that. See [`docs/capl-json-surface.md`](docs/capl-json-surface.md) ("Typed reads").
-
-Signatures, limits and status handling: [`docs/capl-json-surface.md`](docs/capl-json-surface.md). How the flattening works: [`docs/json-flatten.md`](docs/json-flatten.md).
-
 ## CAPL framework (preliminary)
 
-The `capl/` folder holds a thin CAPL layer over the operations above (`restLib...` wrappers named like the exports) and two verification nodes. It is preliminary: wrapper names and parameters may still change. The framework compiles in CANoe on x64; its behaviour in a running measurement is not yet verified. Take `capl/` from the same commit or tag as the DLL.
+The `capl/` folder holds a thin CAPL layer over the DLL's functions (`restLib...` wrappers named like the exports) and two verification nodes. It is preliminary: wrapper names and parameters may still change. The framework compiles in CANoe on x64; its behaviour in a running measurement is not yet verified. Take `capl/` from the same commit or tag as the DLL.
 
 - `capl/includes/includes.cin` is the single master include; the nodes include only that file.
 - The wrapper libraries live in `capl/includes/libs/`.
@@ -364,7 +308,7 @@ run: |
 
 #### shellcheck
 
-`shellcheck` also runs on its own against a shell script file. The repository has no tracked `.sh` files, since its shell code lives in workflow `run:` blocks, so this is for checking a script you are writing:
+`shellcheck` also runs on its own against a shell script file. Use it for [`scripts/ci/fetch-pr-releases.sh`](scripts/ci/fetch-pr-releases.sh) or for a script you are writing (`script.sh` below):
 
 ```powershell
 shellcheck script.sh
