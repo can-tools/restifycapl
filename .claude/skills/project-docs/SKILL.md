@@ -23,11 +23,11 @@ Inline comments explain **why**, never **what** or **how** — the code already 
 
 **Three categories are exempt from mechanical flagging, not from the rule:** program output read by a user at runtime (error messages, log lines, `echo`/`Write-Host` text); PowerShell comment-based help (`<# .SYNOPSIS … #>`), which `Get-Help` consumes; and generated artefacts such as auto-filled PR bodies. A sweep must not auto-file these as Must-fix — it cannot distinguish them from developer-facing comments, and a wrong edit breaks a working feature. **Each hit goes to human judgment, under the same principle: the citation never survives; what varies is only whether there is substance worth inlining in its place.**
 
-**Worked patterns — the three shapes a fix takes, applied to real instances:**
+**A comment that cites a plan, stage or task ID is fixed in one of three ways:**
 
-- **Delete the whole sentence** (nothing to inline). `setup-dev-env.ps1`'s `.DESCRIPTION` block once read *"See docs/work/capl-rest-dll-rebuild/plans/plan.md (Stage 2, task BPE-1) for the authoritative spec."* The three preceding sentences already said what the script does, so the citation was removed outright.
-- **Inline the substance** (the citation stood in for real content). `auto-pr.yml`'s checklist once read *"Plan folded into `plan.md`, incl. any renumbering (§7.8 criterion 6)"*; it became *"Plan folded into `plan.md`, incl. any task-ID/section renumbering (last commit before marking Ready for review)"* — the fact survives, the pointer doesn't.
-- **Drop the prefix only** (the rest already stands alone). `auto-pr.yml`'s `exports.cpp` warning once opened with *"Per plan.md §7.10:"* before a sentence that was already self-contained; only the prefix was removed.
+- **Delete the whole sentence** when the surrounding text already says everything the citation pointed to.
+- **Inline the substance** when the citation stood in for real content: write the fact itself and drop the pointer.
+- **Drop the prefix only** when the rest of the sentence already stands alone.
 
 **Where explanatory material goes instead.** The discriminator is: **is this still a decision, or is it now just a fact?**
 
@@ -39,14 +39,14 @@ Inline comments explain **why**, never **what** or **how** — the code already 
 | Contributor/agent **conventions** | `CLAUDE.md` or the relevant skill | — |
 | A bare plan/stage/task-ID citation with no substance of its own | Nowhere — delete it; only real substance (if any) migrates per the rows above | *Does removing it lose a fact, or only a pointer?* |
 
-Archival documents under `docs/` are **topic-scoped, never stage-scoped.** Each section carries a one-line breadcrumb — `(found during Stage 6, BPE-9)` — so stage attribution survives without fragmenting the topic.
+Documents under `docs/` are **topic-scoped, never stage-scoped.** Sections and headings carry no stage, task or plan identifiers (no `Stage 6`, `BPE-9`, plan section numbers), because a reader cannot resolve them.
 
-**Protected existing comments — protection covers substance, not identifiers.** These stay under this rule; any stage/task identifier they carry does not. The `Makefile`'s `/SUBSYSTEM:CONSOLE` and `make -n` trap comments are tier 3 — the `make -n` trap runs to roughly 19 lines, a named, bounded exception to tier 3's own ≤10-line limit, kept because the bug it documents is real and non-obvious. `exports.cpp`'s CAPL naming-convention statement must live in the file being edited — trim it, but never remove it; its own `(Stage 5)` tag is not protected and comes out, while the statement itself stays.
+**Protected existing comments — protection covers substance, not identifiers.** These stay under this rule; any stage/task identifier they carry does not. The `Makefile`'s `/SUBSYSTEM:CONSOLE` and `make -n` trap comments are tier 3 — the `make -n` trap runs to roughly 19 lines, a named, bounded exception to tier 3's own ≤10-line limit, kept because the bug it documents is real and non-obvious. `exports.cpp`'s CAPL naming-convention statement must live in the file being edited — trim it, but never remove it.
 
 ## Three documents, three audiences — do not let them duplicate each other
 
 This project already hit real drift twice from keeping the same fact in two
-places (agent frontmatter vs. agent body; `04-FLOW` vs. the plan). The same
+places (agent frontmatter vs. agent body; README.md vs. CLAUDE.md build instructions). The same
 risk exists here, so each document has exactly one job:
 
 - **`README.md`** — for a human finding this repo on GitHub, deciding
@@ -87,15 +87,17 @@ A function without parameters is written `long restifyFoo()`.
     `docs/development-environment.md` for the detailed rationale) can land
     as soon as the script itself is real and proven — this is independent
     of, and not gated by, the build/usage-from-CAPL content below.
-  - After Stage 5 (Hello DLL proven in CANoe): add a real, verified
+  - Once the DLL is proven in CANoe: add a real, verified
     build/usage-from-CAPL snippet — not before, since there's nothing real
     to show.
-  - After each export-contract-append stage (Stages 10–13): update the
-    operations summary to reflect what's actually exported.
-  - After Stage 14 (release pipeline live): add install/download
+  - When an export is added: README.md changes only if one of its examples
+    uses that function. It names only the functions its examples use and
+    links to the reference documents (`docs/capl-framework.md` and the
+    `docs/capl-*-surface.md` files); it does not list every export.
+  - Once releases are published: add install/download
     instructions pointing at GitHub Releases.
-- Do not write "coming soon" sections for the conditional Stage 16/17
-  modules (struct mapping, request building) — same rule as `CLAUDE.md`'s
+- Do not write "coming soon" sections for features that are not built
+  (such as struct mapping or request building) — same rule as `CLAUDE.md`'s
   `## Scope` section: don't document what hasn't been built and may never
   be. Planned, non-conditional work may appear only in a Roadmap section
   whose exact text the user has approved.
@@ -108,7 +110,7 @@ A function without parameters is written `long restifyFoo()`.
 - README-specific overrides:
   - No internal stage numbers, task IDs or plan references in README prose
     or TODO lines — a visitor can't resolve them. Write "once tagged
-    releases are published", not "at Stage 14".
+    releases are published", not a stage number.
   - Not-yet-applicable content is a visible plain-language TODO line, not a
     silent omission.
   - Before any build instruction, show running `scripts/setup-dev-env.ps1`
@@ -128,7 +130,7 @@ A function without parameters is written `long restifyFoo()`.
   trust a generated snippet's syntax without checking —
   an invented associative-field keyword was copied across many files in
   this project's previous iteration.
-- Use the exact CAPL-visible operation names fixed at Stage 5 (see
+- Use the exact CAPL-visible operation names defined in `src/module/exports.cpp` (see
   `capl-export-contract`) — an example using a name that doesn't match
   the export table is worse than no example.
 

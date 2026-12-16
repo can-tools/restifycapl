@@ -77,7 +77,7 @@ deliberately does not request `curl[schannel]:$Triplet`.
 
 The current vcpkg `curl` port (checked against port version curl
 8.21.0#1, the version this project's `builtin-baseline` resolves to as of
-BPE-25 -- see "Pinning the vcpkg tool itself" below) has no feature named
+the tool pin -- see "Pinning the vcpkg tool itself" below) has no feature named
 `schannel` — running
 `vcpkg install curl[schannel]:...` fails outright with "curl has no
 feature named schannel." SChannel is wired in automatically instead:
@@ -193,7 +193,7 @@ unlike the libraries: it is a tool, like `make`.
 
 ## Manifest-mode triplet installs need separate install roots
 
-**The bug, exactly as first observed (HUM-19's first real re-run,
+**The bug, exactly as first observed (the first real re-run,
 2026-09-18).** A real run of `setup-dev-env.ps1` produced 16 OK and 3 FAIL,
 all three on the x86 side: `lib copy (x86-windows-static)`,
 `gtest lib copy (x86-windows-static)`, and `gtest headers` all failed with
@@ -272,7 +272,7 @@ no name filter, and under manifest mode curl, zlib, gtest and gmock (gtest
 pulls in gmock as part of the same googletest source tree -- true of the
 `1.18.0` port resolved at the time of this incident, and equally true of
 the `1.17.0#3` port this project's `builtin-baseline` resolves to as of
-BPE-25, see "Pinning the vcpkg tool itself" below) all land together in
+the tool pin, see "Pinning the vcpkg tool itself" below) all land together in
 one shared `<triplet>/lib/` -- unlike classic mode, where each `vcpkg
 install <port>:<triplet>` call touched a narrower set.
 
@@ -333,7 +333,7 @@ until unshallowed, the same failure mode manifest installs hit, see
 dereferencing to commit `9e593bb18ea69cc5095e012465dcd675a822ed0d`) -- not
 invented, and not the newest possible choice for its own sake: it's also
 the same release generation already proven working end-to-end by this
-project's own successful HUM-19 run (`vcpkg version` there reported
+project's own successful earlier run (`vcpkg version` there reported
 `2026-07-27-...`, a commit from two days earlier), so adopting the pin
 changes nothing behaviorally on the machine that already passed. Re-derive
 the tag the same way, and update the provenance comment next to
@@ -374,7 +374,7 @@ should block an otherwise-working provisioning run over a transient
 network hiccup. The existing, already-resolvable `vcpkg.exe` (if any) is
 still used in that case.
 
-**The invariant BPE-25 revealed: the two pins must name the same commit.**
+**The invariant: the two pins must name the same commit.**
 `builtin-baseline` and `$VcpkgPinnedTag` were treated as independent for
 too long -- `builtin-baseline` was originally recorded from an unpinned
 clone's moving `HEAD` (commit `386d7c478221b7ee0c97bfe6ea61dcf65121d564`),
@@ -467,8 +467,6 @@ To remove all eight variables:
 foreach ($a in 'X64','X86') { foreach ($n in 'PATH','INCLUDE','LIB','LIBPATH') { [Environment]::SetEnvironmentVariable("RESTIFY_MSVC_${a}_$n", $null, 'User') } }
 ```
 
-(found during Stage 12)
-
 ## Workflow lint tools (actionlint and shellcheck)
 
 The script installs the Windows amd64 builds of `actionlint` and `shellcheck`
@@ -509,8 +507,6 @@ actionlint -color
 
 To remove: delete the folder and remove its entry from the user `PATH`
 (Settings, "Edit environment variables for your account").
-
-(decided during github-actions-optimization Stage 5a)
 
 ## Line endings
 

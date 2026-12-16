@@ -13,7 +13,8 @@ scripts running inside CANoe.
   a DLL matching its own bitness.
 - Dependencies: libcurl (vcpkg static triplets, Schannel TLS backend), zlib
   (transitive), nlohmann/json v3.11.3 (header-only), plus Windows system
-  libs (crypt32, bcrypt, secur32, ws2_32, normaliz, wldap32, advapi32).
+  libs (crypt32, bcrypt, secur32, ws2_32, normaliz, wldap32, advapi32,
+  iphlpapi, version).
 - Toolchain: Visual Studio **Build Tools** (no IDE required); development
   in VS Code.
 - Tests: GoogleTest, built with `/MT` to match the main project.

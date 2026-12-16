@@ -51,6 +51,9 @@ The first row of the table is a reserved version entry
 - Functions exposed through the table should be declared `extern "C"` to
   avoid C++ name-mangling issues tying the export to a specific compiler
   version.
+- A new row gets its restLib wrapper in capl/includes/libs/ and its entry in
+  docs/capl-framework.md and the matching docs/capl-*-surface.md in the same
+  change. README.md changes only if one of its examples uses the function.
 - Any change to this table, or to `src/module/exports.def`, requires a
   `code-reviewer` pass before being considered done.
 - If a breaking change to the contract is genuinely required, treat it as a

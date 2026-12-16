@@ -4,7 +4,7 @@ Archival rationale for `src/http/http-client.{h,cpp}` (and `sync-operations.*`
 once it lands) -- the libcurl-backed transport behind `HttpClient` and the
 `HttpTransport` seam it is injected with.
 
-## Why the seam is a pure-virtual interface (Stage 9, CPP-4)
+## Why the seam is a pure-virtual interface
 
 `HttpTransport` has exactly one method, injected into `HttpClient` by
 constructor. Three alternatives were considered and rejected:
@@ -21,7 +21,7 @@ constructor. Three alternatives were considered and rejected:
 Virtual dispatch costs nanoseconds against a network round-trip, so the
 cost of the indirection is immaterial next to what it buys.
 
-## `CURLcode` -> `Status` mapping (Stage 9, CPP-4)
+## `CURLcode` -> `Status` mapping
 
 | `CURLcode` | `Status` |
 |---|---|
@@ -41,7 +41,7 @@ it recorded a cap breach, the result is `ResponseTooLarge` regardless of
 the `CURLcode` libcurl reports. The mapping function carries this as a
 named trap in the source; the table above is the reference it points at.
 
-## Fixed libcurl option policy (Stage 9, CPP-4)
+## Fixed libcurl option policy
 
 | Option | Value | Why it is not negotiable |
 |---|---|---|
@@ -75,7 +75,7 @@ a corporate proxy would otherwise produce mystifying `NetworkError`s with
 no way to route around it; silently disabling proxy support would produce
 the mirror-image mystery for anyone who *does* rely on it.
 
-## Timeout policy (Stage 9, CPP-4)
+## Timeout policy
 
 Two independent timeouts, both `std::uint32_t` milliseconds on
 `RequestOptions`: **connect** (default 5000 ms) and **total** (default
@@ -106,7 +106,7 @@ different inputs. The limit exists because the DLL runs inside CANoe's
 process: an x86 process has about 2 GB of address space by default, and an
 unbounded response could use it up.
 
-## Cancel hook (Stage 11, CPP-28)
+## Cancel hook
 
 `HttpRequest::cancelFlag` is an optional `std::atomic<bool>*`, defaulting to
 `nullptr`. Synchronous callers (`sync-operations.*`) never set it, so it
@@ -138,7 +138,7 @@ more often than that, once per read/write cycle.
 libcurl does not reach the progress callback while blocked inside either.
 This is accepted, not a bug to work around.
 
-## Handle lifecycle and threading (Stage 9, CPP-4)
+## Handle lifecycle and threading
 
 1. `curl_global_init(CURL_GLOBAL_DEFAULT)` runs exactly once, lazily, via
    `std::call_once`, triggered the first time a `CurlTransport` performs a
@@ -166,7 +166,7 @@ This is accepted, not a bug to work around.
    reference to a cancel flag's target (see "Cancel hook" above) without
    this transport itself needing to know about threads.
 
-## Worker lifecycle of the async layer (decided during Stage 11)
+## Worker lifecycle of the async layer
 
 `AsyncEngine` (`src/http/async-operations.*`) runs requests on at most 8 worker
 threads. CANoe decides when the DLL is loaded and unloaded. The CAPL compiler also
@@ -208,7 +208,7 @@ table (see the comments in `cdll.h`). The following rules therefore hold:
 
 When CANoe loads and unloads the DLL at runtime has not been observed.
 
-## `skipTlsVerification` -- why it exists, and its bounds (Stage 9, CPP-4)
+## `skipTlsVerification` -- why it exists, and its bounds
 
 `RequestOptions::skipTlsVerification` is a `bool` defaulting to `false`.
 
@@ -229,7 +229,7 @@ When CANoe loads and unloads the DLL at runtime has not been observed.
   code path that derives it from anything else. `sync-operations` forwards
   it unmodified and contains no logic that could set it.
 
-## What cannot be verified without a live server (Stage 9, CPP-21)
+## What cannot be verified without a live server
 
 Everything below is exercised only through `FakeTransport` in `tests/http/`,
 or through the pure predicates extracted from `CurlTransport::Perform` and

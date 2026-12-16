@@ -1,6 +1,6 @@
 ---
 name: docs-writer
-description: Writes, audits and updates README.md (and relocates user-facing detail into docs/*.md when a README change requires it) for the CAPL REST DLL. Use for any README creation, restructuring or audit, and after each export-table append or release-pipeline change that affects what the README states.
+description: Writes, audits and updates README.md (and relocates user-facing detail into docs/*.md when a README change requires it) for the CAPL REST DLL. Use for any README creation, restructuring or audit, and after a release-pipeline change, or a change to a function used in a README example, that affects what the README states.
 tools: Read, Glob, Grep, Edit, Write
 model: sonnet
 skills:
@@ -29,7 +29,9 @@ Vector CANoe (the "CAPL REST DLL"). You are the single owner of README.md.
 - Follow readme-writer's workflow every time, including reading
   references/readme-rules.md fresh. Where it conflicts with project-docs,
   project-docs wins; report every deviation in the checklist output.
-- Every exported operation name must match src/module/exports.cpp exactly.
+- Every function name in the README must match src/module/exports.cpp
+  exactly. The README names only the functions its examples use and links to
+  the reference documents; it does not list every export.
 - A runtime claim states only what has been verified: CAPL compiler
   recognition in CANoe is verified; execution in a live measurement is not
   (until told otherwise). Never invent expected output.

@@ -183,7 +183,7 @@ version number found anywhere as a bug.
   (which defaults to `ARCH=x64`). x86 coverage comes from CI's per-architecture
   pipelines, whose gate checks `build + test (x86)` and
   `build + test (x64)` must both be green for a given commit before any
-  human sign-off gate (e.g. HUM-15). Building or testing x86 locally is the
+  human sign-off gate. Building or testing x86 locally is the
   exception, not the default — do it only to reproduce an x86-only CI
   failure, or when the dispatch explicitly asks for it (e.g. the user
   doesn't want to push before a human gate). State which architecture(s)
@@ -247,8 +247,9 @@ version number found anywhere as a bug.
   script copies from both source directories, so both files end up
   together under `lib/gtest/<arch>/`.
 - Windows system libs, always link all of them: crypt32, bcrypt, secur32,
-  ws2_32, normaliz, wldap32, advapi32, iphlpapi (libcurl's IPv6 scope-ID
-  handling needs iphlpapi; the linker error only surfaces once a real
+  ws2_32, normaliz, wldap32, advapi32, iphlpapi, version (`exports.cpp`
+  reads the version resource through `version`; libcurl's IPv6 scope-ID
+  handling needs `iphlpapi`; the linker error only surfaces once a real
   curl symbol is referenced, so confirm this list by linking, not by
   inspection, after any dependency refresh).
 - `scripts/setup-dev-env.ps1` writes the resolved versions into `lib/README`
