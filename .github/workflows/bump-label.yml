@@ -5,8 +5,7 @@ name: Bump label
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  # The release bot dispatches this on release/next after every rebuild, because
-  # events created with GITHUB_TOKEN start no runs.
+  # The release bot dispatches this on release/next, because its label changes start no run.
   workflow_dispatch:
 
 permissions:

@@ -10,7 +10,7 @@ vcpkg tool tag) lives in `docs/development-environment.md` and
 the local and CI paths share the pin, never the mechanism or the output, so
 this document only covers what has no local-script equivalent.
 
-## Per-architecture pipelines and gate jobs (decided during Stage 14, BPE-37)
+## Per-architecture pipelines and gate jobs
 
 `ci.yml` calls the reusable `arch-pipeline.yml` once per architecture
 (`pipeline-x86`, `pipeline-x64`). Each call runs two jobs in parallel on
@@ -36,7 +36,7 @@ Check names are the gate jobs' `name:` values. The jobs inside the called
 workflow report as `pipeline-x86 / build` and similar, which is why the
 required checks are the separately named gates and not those.
 
-## `VCPKG_ROOT` clobbered by the `ilammy/msvc-dev-cmd` activation (found during Stage 6, BPE-9)
+## `VCPKG_ROOT` clobbered by the `ilammy/msvc-dev-cmd` activation
 
 `windows-latest` ships a full VS Enterprise install with its own
 pre-cloned, pre-bootstrapped vcpkg under `<VS install>\VC\vcpkg` (VS 17.6+
@@ -65,17 +65,17 @@ therefore kept as a guard.
 No `env:` block can replace it: with `ilammy/msvc-dev-cmd` it would just
 have been overwritten by the activation step a few lines later.
 
-## `/MT` provenance check: `LIBCMTD` substring trap (found during Stage 6, BPE-9 / REV-4)
+## `/MT` provenance check: `LIBCMTD` substring trap
 
 The provenance check (`dumpbin /directives`) greps for
 `/DEFAULTLIB:LIBCMT` to confirm a provisioned `.lib` was built `/MT`. A
 bare substring match on `LIBCMT` also matches `/DEFAULTLIB:LIBCMTD` (the
 *debug* static CRT) as a false positive, since `LIBCMTD` contains `LIBCMT`
-as a substring. REV-4 caught this. The check therefore requires the
+as a substring. A review caught this. The check therefore requires the
 release `LIBCMT` token **and** the absence of the debug `LIBCMTD` token,
 so a lib declaring only `LIBCMTD` correctly fails instead of passing.
 
-## Caching: tool checkout vs. install-root keys (found during Stage 6, BPE-9)
+## Caching: tool checkout vs. install-root keys
 
 Two independent caches, deliberately keyed differently:
 
@@ -102,7 +102,7 @@ performance concern — nothing about correctness depends on a cache hit,
 since every provisioned binary is rebuilt from the same `vcpkg.json` +
 pinned tool tag regardless.
 
-## Branch filter avoids racing `release.yml` on a tag push (found during Stage 7, BPE-20)
+## Branch filter avoids racing `release.yml` on a tag push
 
 `ci.yml`'s `push:` trigger is filtered to `main` plus the five
 working-branch prefixes (`feat/**`, `stage/**`, `chore/**`, `fix/**`,
@@ -112,7 +112,7 @@ race `release.yml`. A branch filter means tag pushes no longer match `push`
 at all. The five prefixes here must stay in sync with `auto-pr.yml`'s
 trigger filter and the `stage-branch` skill's naming convention.
 
-## `ci.yml` can be dispatched (decided during github-actions-optimization Stage 5)
+## `ci.yml` can be dispatched
 
 `ci.yml` also has a `workflow_dispatch` trigger without inputs. A dispatch on
 a branch runs the same jobs as a push and attaches `build + test (x86)` and
@@ -124,7 +124,7 @@ required status check in a branch ruleset. The release pull request therefore
 relies on its `pull_request` runs, which a user approves with "Approve
 workflows to run".
 
-## `bash` steps run with `-e -o pipefail` (found during github-actions-optimization Stage 5)
+## `bash` steps run with `-e -o pipefail`
 
 GitHub runs a `shell: bash` step as `bash --noprofile --norc -e -o pipefail`.
 `set -uo pipefail` at the top of a step does not turn `-e` off, so a command
@@ -135,7 +135,7 @@ the same line with `|| code=$?` (after `code=0`) or tested in an `if`. The
 `changelog.ps1` call it makes, `next-version` and `level` included, whose
 exit status 1 (nothing to release) is an expected case.
 
-## No concurrency block: every run completes (decided during Stage 14)
+## No concurrency block: every run completes
 
 `ci.yml` has no `concurrency` block, so a later push never cancels an
 earlier run. A push to a branch with an open pull request starts two runs
@@ -144,7 +144,7 @@ checks. Runs shown as "cancelled" in older Actions history come from an
 earlier configuration that cancelled superseded runs on the same ref; they
 are not failures.
 
-## Pinned actions and token permissions (decided during Stage 14, BPE-37)
+## Pinned actions and token permissions
 
 Every `uses:` in a workflow or action file is pinned to a full 40-character
 commit SHA with a trailing `# vX.Y.Z` label; local references
@@ -160,7 +160,7 @@ even if the workflow-level setting changes. A called workflow can only
 narrow its caller's token permissions, so the caller's `contents: read`
 is the ceiling.
 
-## Checkout depth (decided during Stage 14, BPE-37)
+## Checkout depth
 
 Every job that runs `make`, and the release workflow's `validate` job, checks
 out with `fetch-depth: 0`: the Makefile runs `git describe` and `git rev-list`
@@ -169,7 +169,7 @@ version values silently. The other jobs (for example `export-table`) use the
 default shallow checkout. The release workflow's jobs are covered by the
 `fetch-depth` note in `docs/release-process.md`.
 
-## The `export-table` job (decided during Stage 14, BPE-12)
+## The `export-table` job
 
 `ci.yml` has a short `export-table` job on `ubuntu-latest` (`pwsh` 7, default
 shallow checkout, `permissions: contents: read`) that calls the composite
@@ -204,7 +204,7 @@ fixture. The script exits 0 when everything passed, 1 when a check or fixture
 failed, and 2 on a usage or I/O error. It needs only text processing, which is
 why the job runs on Linux.
 
-## The changelog-fixtures job (decided during github-actions-optimization Stage 3)
+## The changelog-fixtures job
 
 `ci.yml` has a `changelog-fixtures` job on `ubuntu-latest` (`pwsh` 7, default
 shallow checkout, `permissions: contents: read`) that runs
@@ -230,7 +230,7 @@ them. The job is not a gate and not a required check, and no gate waits for
 it. The script exits 0 when every case matched, 1 when one did not, and 2 on a
 usage error.
 
-## The generated CHANGELOG and the dry-run preview (decided during github-actions-optimization Stage 6a)
+## The generated CHANGELOG and the dry-run preview
 
 `scripts/ci/changelog.ps1` generates release sections instead of cutting a
 hand-written one: `level`, `generate`, `prs` and `next-version`, with the rules
@@ -243,7 +243,7 @@ their messages, and writes the level, the version and the generated section to
 the summary without changing any file; every outcome, an error included, leaves
 the step green. Tag mode is unchanged.
 
-## The actionlint job (decided during github-actions-optimization Stage 5a)
+## The actionlint job
 
 `ci.yml` has an `actionlint` job on `ubuntu-latest` (default shallow checkout,
 `permissions: contents: read`) that lints every file in `.github/workflows/`.
@@ -278,7 +278,7 @@ local run without `shellcheck` does not.
 (see `docs/development-environment.md`). After running it and opening a new
 window, lint locally from the repository root with `actionlint -color`.
 
-## The `pages.yml` workflow (decided during github-pages-presentation)
+## The `pages.yml` workflow
 
 `pages.yml` builds the Slidev deck in `presentation/` and publishes it to GitHub
 Pages. It is separate from `ci.yml` and shares nothing with the DLL build: it
@@ -313,7 +313,7 @@ environment must allow deployment from `main`. Without them `deploy` fails.
 
 `presentation/README.md` covers building and previewing the deck locally.
 
-## The `bump label` check (decided during github-actions-optimization Stage 6c)
+## The `bump label` check
 
 `bump-label.yml` is a separate workflow with one job, named exactly `bump label`
 (`ubuntu-latest`, no checkout, `contents: read` and `pull-requests: read`, no
@@ -354,7 +354,7 @@ removes a label.
   `unlabeled` runs have a group per pull request and never cancel a running
   one, so the last label change is evaluated last.
 
-## The release bot dispatches checks and rewrites the body preview on label changes (decided during github-actions-optimization Stage 6c)
+## The release bot dispatches checks and rewrites the body preview on label changes
 
 Events created with `GITHUB_TOKEN` (a push, a label change) start no workflow
 runs, except `workflow_dispatch` and `repository_dispatch`. `release-pr.yml`
@@ -404,7 +404,7 @@ and tree, exactly one open pull request): `build` skips it. A manual
 Every label event on any pull request into `main` creates a `Release PR` run
 whose jobs are skipped.
 
-## Content-free release recognition (decided during github-actions-optimization Stage 6c-fix)
+## Content-free release recognition
 
 No decision depends on `CHANGELOG.md` content. A release commit is a
 first-parent commit after the highest valid `vX.Y.Z` tag whose subject is
@@ -450,7 +450,7 @@ twice. If `main` moves after the check but before the tag push, that
 `release-pr.yml` dispatch after the tag rebuilds the pull request. A failed
 dispatch is not retried; "Re-run jobs" repeats it.
 
-## Tagging bot (decided during github-actions-optimization Stage 6d)
+## Tagging bot
 
 `tag-release.yml` (name `Tag Release`) runs on `push` to `main` only and has no
 dispatch inputs. Its top-level permission is `contents: read`. It has two jobs.
@@ -514,7 +514,7 @@ this job starts no `Release` run on its own; the dispatch is what starts it,
 and it is why `actions: write` is needed. The dispatch is not retried.
 Which workflow file version "Re-run jobs" uses is not established.
 
-## `ci.yml` never calls `scripts/setup-dev-env.ps1` (found during Stage 6/7, BPE-24)
+## `ci.yml` never calls `scripts/setup-dev-env.ps1`
 
 That script provisions a local development machine: installing MSVC Build
 Tools, `make`, and bootstrapping vcpkg for a box that starts with none of
@@ -524,7 +524,7 @@ that applies — MSVC is already preinstalled and activated via
 by the `provision` action's own steps, CI-native rather than by shelling
 out to the script.
 
-## CI x86 stayed green while a local x86 run showed a locale leak (found during Stage 12, HUM-34)
+## CI x86 stayed green while a local x86 run showed a locale leak
 
 The failing `FlattenJson` tests depended on the process-wide C locale
 (`LC_NUMERIC`) being unchanged, but an earlier test in the same process
@@ -537,7 +537,7 @@ Fixed in commit `569fc6a`: the locale is restored by value, and
 `std::from_chars` is used for number parsing. `make test` and
 `make test ARCH=x86` passed locally afterwards.
 
-## Locale-leak hardening: proposed, not implemented (found during Stage 12, HUM-34)
+## Locale-leak hardening: proposed, not implemented
 
 Observation only; no change was made. The planner proposed two hardenings,
 and neither is implemented, by user decision:

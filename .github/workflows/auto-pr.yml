@@ -86,27 +86,6 @@ jobs:
           exports_touched=$(jq -r '(.files // []) | any(.filename == "src/module/exports.cpp")' "$compare_file")
           jq -r '.commits[].commit.message | split("\n")[0]' "$compare_file" > "$RUNNER_TEMP/subjects.txt"
 
-          # Only stage/ and chore/ branch names carry a structural stage
-          # number or task ID; fix/** and docs/** keep the original line
-          # (mapping those to a stage is human judgement).
-          case "${BRANCH}" in
-            stage/*)
-              stage_num=$(printf '%s' "${BRANCH}" | sed -E 's#^stage/([0-9]+(-[0-9]+)?)-.*#\1#')
-              todo_line="Stage ${stage_num} -- TODO: task IDs (e.g. CPP/TEST/REV/HUM)"
-              ;;
-            chore/*)
-              task_id=$(printf '%s' "${BRANCH}" | sed -E 's#^chore/([a-z]+-[0-9]+(-[0-9]+)*)-.*#\1#' | tr '[:lower:]' '[:upper:]')
-              if [ "${task_id}" = "$(printf '%s' "${BRANCH}" | tr '[:lower:]' '[:upper:]')" ]; then
-                todo_line="TODO: stage and task IDs"
-              else
-                todo_line="${task_id} -- TODO: any additional REV/HUM IDs"
-              fi
-              ;;
-            *)
-              todo_line="TODO: stage and task IDs"
-              ;;
-          esac
-
           # Composed once, at PR creation, from this push's diff -- a later
           # push that grows src/ changes or adds exports.cpp does not update
           # this body (accepted limitation).
@@ -131,10 +110,7 @@ jobs:
             cat <<'EOF'
           - [ ] Commit messages follow the Conventional Commits skill
           - [ ] Branch up to date with `main`
-          - [ ] Plan folded into `plan.md`, incl. any task-ID/section renumbering (last commit before marking Ready for review)
-
           EOF
-            echo "${todo_line}"
 
             if [ "${exports_touched}" = "true" ]; then
               cat <<'EOF'

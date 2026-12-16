@@ -5,7 +5,7 @@ and what to do when it does not go cleanly. Build-side CI rationale (pins,
 caches, permissions) lives in `docs/ci-pipeline.md`; the version mechanism in
 the `msvc-build-conventions` skill.
 
-## What a release contains (decided during Stage 14, BPE-11)
+## What a release contains
 
 - `restifycapl-x86.dll` and `restifycapl-x64.dll`. The names carry no version
   because `capl/includes/includes.cin` loads them by name.
@@ -212,7 +212,7 @@ than one `### Development` block, or an empty section after removing it, fails.
 Attestations created for builds that are never published are harmless and
 stay.
 
-## Draft missing from the releases list right after creation (found during github-actions-optimization Stage 7)
+## Draft missing from the releases list right after creation
 
 At v0.1.1, "Verify the draft" ran about 1 s after `gh release create --draft`
 and did not find the draft in the releases list; the same code found it on

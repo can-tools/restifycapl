@@ -196,7 +196,7 @@ Five branch prefixes are working branches: `feat/`, `stage/`, `chore/`, `fix/` a
 ### Step "Compose PR body"
 
 - The step runs only if `steps.ahead.outputs.proceed == 'true' && steps.existing.outputs.proceed == 'true'`. It writes `$RUNNER_TEMP/pr-body.md`.
-- Its inputs are `compare.json` and the `BRANCH` variable.
+- Its input is `compare.json`.
 
 #### What the step reads from the compare file
 
@@ -206,18 +206,6 @@ Five branch prefixes are working branches: `feat/`, `stage/`, `chore/`, `fix/` a
 | `exports_touched` | True when one of the files is `src/module/exports.cpp`. |
 | Commit subjects | The first line of the message of each commit in the compare, one per line, in `$RUNNER_TEMP/subjects.txt`. |
 
-#### The TODO line
-
-The last line of the checklist depends on the branch prefix. `--` is two ASCII hyphens.
-
-| Branch | TODO line |
-|---|---|
-| `stage/<N>-...`, where `<N>` is digits or two groups of digits joined by `-` | `Stage <N> -- TODO: task IDs (e.g. CPP/TEST/REV/HUM)` |
-| Any other `stage/` branch, for example `stage/7a-x` | `Stage stage/7a-x -- TODO: task IDs (e.g. CPP/TEST/REV/HUM)`: the whole branch name, with `stage/`, takes the place of `<N>` |
-| `chore/<id>-...`, where `<id>` is one or more lower-case letters, then `-`, then one or more digits, optionally followed by more `-<digits>` groups, for example `chore/rev-12-...` or `chore/rev-12-3-...` | `<ID> -- TODO: any additional REV/HUM IDs`, with `<ID>` in upper case |
-| Any other `chore/` branch, for example `chore/ci-verify-draft-retry` | `TODO: stage and task IDs` |
-| `feat/`, `fix/` and `docs/` | `TODO: stage and task IDs` |
-
 #### The body
 
 The body is built in this order.
@@ -226,10 +214,9 @@ The body is built in this order.
 2. The plan-only paragraph, only if `plan_only` is true.
 3. The first block of three items, always.
 4. The CANoe item, only if `exports_touched` is true.
-5. The second block of three items, always.
-6. A blank line and the TODO line, always.
-7. A separator and the exports.cpp warning, only if `exports_touched` is true.
-8. A separator, the heading `### Commits on this branch` and one `- <subject>` line per commit, only if the list of subjects is not empty. The subjects are written with `printf -- '- %s\n'`.
+5. The second block of two items, always.
+6. A separator and the exports.cpp warning, only if `exports_touched` is true.
+7. A separator, the heading `### Commits on this branch` and one `- <subject>` line per commit, only if the list of subjects is not empty. The subjects are written with `printf -- '- %s\n'`.
 
 The text that the file writes for the plan-only paragraph (item 2):
 
@@ -257,10 +244,9 @@ The text that the file writes for the second block (item 5):
 ```
 - [ ] Commit messages follow the Conventional Commits skill
 - [ ] Branch up to date with `main`
-- [ ] Plan folded into `plan.md`, incl. any task-ID/section renumbering (last commit before marking Ready for review)
 ```
 
-The text that the file writes for the exports.cpp warning (item 7), after a blank line, a line `---` and a blank line:
+The text that the file writes for the exports.cpp warning (item 6), after a blank line, a line `---` and a blank line:
 
 ```
 ⚠️ This branch touches `src/module/exports.cpp`. Never have two open PRs that

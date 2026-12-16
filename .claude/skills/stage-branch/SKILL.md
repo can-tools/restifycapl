@@ -1,6 +1,6 @@
 ---
 name: stage-branch
-description: Branch-naming convention and create-and-push procedure for starting a new unit of work (plan stage, chore, fix, or docs change) on this repo. Load this before running `git switch -c` for any new work.
+description: Branch-naming convention and create-and-push procedure for starting a new unit of work (stage, feature, chore, fix or docs change) on this repo. Load this before running `git switch -c` for any new work.
 ---
 
 # Stage branch
@@ -18,16 +18,16 @@ branch creation and push are a human action instead.
 ## Naming convention
 
 Two-digit zero-padded stage numbers, lowercase kebab-case, no personal-name
-or date prefixes (one developer — the plan ID is the identity).
+or date prefixes (one developer — the slug is the identity).
 
 | Prefix | Form | Example |
 |---|---|---|
-| User-visible addition outside a plan stage | `feat/<slug>` | `feat/http-request-headers` |
+| User-visible addition | `feat/<slug>` | `feat/http-request-headers` |
 | Stage work | `stage/<nn>-<kebab-slug>` | `stage/08-core-pure-logic` |
 | Combined stages | `stage/<nn>-<nn>-<slug>` | `stage/08-09-core-and-http` |
-| Non-stage follow-up | `chore/<slug>`, or `chore/<task-id>-<slug>` when a task ID owns it | `chore/ci-actionlint` |
-| Bug fix against merged work | `fix/<slug>` | `fix/stage5-abi-calling-convention` |
-| Docs-only | `docs/<slug>` | `docs/plan-v15` |
+| Non-stage follow-up | `chore/<slug>` | `chore/ci-actionlint` |
+| Bug fix against merged work | `fix/<slug>` | `fix/abi-calling-convention` |
+| Docs-only | `docs/<slug>` | `docs/fix-typos` |
 
 `release/*` is not a working-branch prefix: `release/next` is reserved for the
 release bot — never create it or commit to it by hand; anything committed there
@@ -106,8 +106,5 @@ rebase exception under Guardrails below instead of a retarget.
   Export-table stages are strictly serialized: a stale branch reordering
   the export table on merge is a silent, runtime-only defect that no
   compiler catches.
-- **Update `plan.md` only in the last commit of the branch**, before the pull
-  request is marked Ready for review. It holds only the current state, rules in
-  force and open work.
 - **Merging is human-only**, regardless of what this skill or `auto-pr.yml`
   automate. No agent merges a PR, ever.

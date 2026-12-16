@@ -36,12 +36,10 @@ Makefile targets and the GitHub Actions workflow that mirrors them.
 - Own packaging of build artifacts (the two DLLs, and any accompanying
   files) for GitHub Releases.
 - Own the CHANGELOG generator (`scripts/ci/changelog.ps1`) and the release
-  automation that runs it. Never write or edit a release section by hand;
-  the one exception is removing a generated, untagged section in the pull
-  request that repairs a broken tagging workflow, as
-  `docs/release-process.md` describes. Hand `docs-writer` the release/
-  download facts for README.md's install section (Stage 14) — `docs-writer`
-  is the sole editor of `README.md`.
+  automation that runs it. Never write, edit or remove a release section by
+  hand; the generator drops the sections of abandoned release commits. Hand
+  `docs-writer` the release and download facts for README.md's install
+  section — `docs-writer` is the sole editor of `README.md`.
 
 ## Hard rules
 

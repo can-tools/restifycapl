@@ -15,7 +15,7 @@ CI/CD is consistent: one CHANGELOG generator and parser in PowerShell, scripts u
 - `scripts/ci/` contains only scripts used solely by CI. Scripts that are local, or used both locally and in CI (`setup-dev-env.ps1`, `list-export-table.ps1`), stay in `scripts/`. Neither directory is a second build system.
 - x86 and x64: every verification reports both architectures.
 - Export contract (`CAPL_DLL_INFO_LIST4`, `exports.def`) and `/MT`: no change here touches them.
-- Each change = a separate branch from `main`, cut by `build-pipeline-engineer`; the push is done by a person. Documentation changes in the same PR as the behavior it describes. No plan identifiers (rule numbers, stage numbers) in tracked files outside plan documents, except the one-line section breadcrumbs in `docs/<topic>.md`. The plan does not dictate the content of code comments.
+- Each change = a separate branch from `main`, cut by `build-pipeline-engineer`; the push is done by a person. Documentation changes in the same PR as the behavior it describes. No plan identifiers (rule numbers, stage numbers) in tracked files outside plan documents. The plan does not dictate the content of code comments.
 - Commits only on the user's instruction; the user pushes and merges.
 
 ## 3. Rules

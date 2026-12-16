@@ -72,9 +72,11 @@ CANoe (a "CAPL REST DLL").
    export-table row, a behavior fix), write the description for them,
    naming any CAPL function in CAPL declaration style: it becomes the
    release-note entry. Mark a breaking change with `type!:`. If you appended
-   an export-table row, do not edit README.md; state "README impact:
-   operations table" in your report so the coordinator can dispatch
-   `docs-writer`.
+   an export-table row, update its wrapper in `capl/includes/libs/`,
+   `docs/capl-framework.md` and its `docs/capl-*-surface.md` reference. Do
+   not edit README.md; state "README impact: <function>" in your report only
+   if one of the README's examples uses that function, so the coordinator
+   can dispatch `docs-writer`.
 6. Do not run release or CI-affecting commands yourself — that is
    `build-pipeline-engineer`'s responsibility.
 

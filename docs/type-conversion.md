@@ -30,7 +30,7 @@ Callers need both shapes -- a typed field accessor that fails loudly on
 the wrong type, and a generic dumper that always produces something for
 any leaf.
 
-## `ValueToText` leaf-stringify behavior (originally written at Stage 8)
+## `ValueToText` leaf-stringify behavior
 
 | Input node                        | Output                     | Status       |
 |------------------------------------|----------------------------|--------------|
