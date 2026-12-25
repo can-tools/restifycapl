@@ -30,6 +30,7 @@ The DLL exports 29 operations (rows 1-29 after the sentinel row): version, synch
 | BPE-13 | Stage 15: build-system cleanup. One `Makefile`; `clean` removes every intermediate; no build artifact or compiled dependency is tracked; `lib/<arch>/` holds only product libraries (checked on disk); comment bloat in `docs/` and build files is removed | `build-pipeline-engineer` |
 | CPP-47 | Stage 15: no C++ exception leaves an exported synchronous or asynchronous function. Each of rows 2-18 is checked on x86 and x64; a failure such as `std::bad_alloc` returns a status code, as the JSON rows already do with `-35`. Includes `AsyncEngine::StartWorkerLocked`, which takes the module reference before `std::make_unique`, so a failed allocation would leak the reference, and `AsyncEngine::Dispatch`, where an exception must not leave a slot or the caller's `requestId` in a wrong state. Known from reading the code only. A new status code or a changed meaning goes to the user first | `cpp-implementer` |
 | TEST-26 | Stage 15: tests for CPP-47, run on x86 and x64 | `test-engineer` |
+| BPE-48 | Stage 15: analyse whether `release-pr.yml` still needs to dispatch `ci.yml` and `bump-label.yml` on `release/next` when the user approves the `pull_request` runs of the release pull request with "Approve workflows to run" | `build-pipeline-engineer` |
 | TEST-9 | Stage 15: coverage audit of `src/`, with what stays untested and why | `test-engineer` |
 | REV-10 | Stage 15: final consistency review. Dead code is removed in full in one commit | `code-reviewer` |
 | HUM-13 | Call `restifyReadVersion` in a running measurement | user |
@@ -54,10 +55,9 @@ HUM-27 checklist:
 The runtime checks do not block other work. Their results go into `docs/capl-framework.md` and README.md.
 
 Open decisions for the user:
-- Within Stage 15: whether Dependabot is introduced for the action pins.
 - When the CAPL framework stops being preliminary and becomes append-only.
 
-Last used IDs: BPE-47, CPP-47, TEST-26, REV-24, HUM-45. An ID is used once it is written in this section.
+Last used IDs: BPE-48, CPP-47, TEST-26, REV-24, HUM-45. An ID is used once it is written in this section.
 
 ## 4. Next step
 

@@ -57,8 +57,3 @@ Open <http://localhost:5058/restifycapl/>. Stop the server with Ctrl+C. Reloadin
 - Pages is not a required check.
 
 One-time repository setting: Settings > Pages > Source = GitHub Actions. The `github-pages` environment must allow deployment from `main`.
-
-## Notes
-
-- The status claims on the status slide (`pages/07-status.md`) must stay consistent with the project status in the root [README](../README.md).
-- Code on slides is copied by hand unless it is imported with `<<<`; it does not follow changes in the repository on its own.
