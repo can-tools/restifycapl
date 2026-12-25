@@ -31,13 +31,12 @@ REST/HTTP and JSON for CAPL scripts,<br/>in a native Windows DLL
 <div class="code-card">
 
 ```c
+char url[64] = "https://api.example.com/status";
+char noHeaders[1] = "";
+char body[4096];
 long status, httpStatusCode;
 dword responseBodyLength;
-char body[4096];
-
-status = restLibGetSync(
-  "https://api.example.com/status", "",
-  body, httpStatusCode, responseBodyLength);
+status = restLibGetSync(url, noHeaders, body, httpStatusCode, responseBodyLength);
 ```
 
 </div>
