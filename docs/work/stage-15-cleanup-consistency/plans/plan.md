@@ -6,7 +6,7 @@ Close the six Stage 15 tasks of the master plan:
 - **CPP-47:** no C++ exception leaves an exported function.
 - **TEST-26:** tests for CPP-47.
 - **BPE-13:** build-system cleanup and comment discipline.
-- **BPE-48:** analyse the dispatch step in `release-pr.yml`.
+- **BPE-48:** remove the release bot's dispatch of `ci.yml` and `bump-label.yml` from `release-pr.yml`.
 - **TEST-9:** measured coverage audit.
 - **REV-10:** final consistency review with dead code removed.
 
@@ -123,30 +123,51 @@ Changes:
    - **Trial first,** on x86 and x64. If it fails (for example measuring a 32-bit test process, or reading PDBs from the installed toolset), the coverage part stops and is reported to the user. The other BPE-13 items continue.
 7. **Verification:** build and test both architectures; `make coverage` on both; `make clean`, then `git status --short --ignored` shows `build/` gone and nothing new; actionlint on the workflows.
 
-### BPE-48 – the dispatch step in `release-pr.yml` (owner `build-pipeline-engineer`)
+### BPE-48 – remove the release bot's dispatch (owner `build-pipeline-engineer`)
 
-Evidence in the repo:
-- `release-pr.yml:367-379` dispatches `ci.yml` and `bump-label.yml` on `release/next` after every rebuild. The `build` job's `actions: write` exists only for this step.
-- `ci.yml:13-14` and `bump-label.yml:8-9` carry `workflow_dispatch` triggers whose comments name the release bot.
-- `docs/ci-pipeline.md:117-125`: according to the GitHub documentation, checks of a `workflow_dispatch` run do not satisfy a required status check in a branch ruleset. The release pull request relies on its `pull_request` runs, which the user approves with "Approve workflows to run".
-- `docs/ci-pipeline.md:330-335`: the dispatch exists because the bot's own label changes start no run.
-- `bump-label.yml` reads the labels live through the API, so an approved run sees the labels at run time.
-- `docs/ci-flow.md` lists as not established which check run counts when a dispatch run and a `pull_request` run report the same check name on one commit.
+Evidence (read-only, from the GitHub REST API and the GitHub documentation):
+- There are two release pull requests so far: #41 (head `4efb935`) and #60 (head `9e73c06`). Both were opened by `github-actions[bot]`, and each has one head SHA and no force-push.
+- On each head SHA, `CI` and `Bump label` each ran twice:
+  - a `workflow_dispatch` run started by the bot, which ran at once without approval;
+  - a `pull_request` run that GitHub created as the bot with attempt 1 in the conclusion `action_required`, which does no work. "Approve workflows to run" started it as attempt 2, about 30 s (#41) and 55 s (#60) after its creation.
+  All runs succeeded. Each required check therefore had two check runs on the head SHA, one per event.
+- The bot's `bump:patch` label, set 2 s after opening, created no run. `release-pr.yml` never had a `pull_request` run.
+- The `main` ruleset requires `build + test (x64)`, `build + test (x86)` and `bump label`, each bound to the GitHub Actions app (integration_id 15368).
+- GitHub documentation, "When GITHUB_TOKEN triggers workflow runs":
+  - events triggered with `GITHUB_TOKEN` create no workflow run, except `workflow_dispatch` and `repository_dispatch`;
+  - a `pull_request` event of type `opened`, `synchronize` or `reopened`, from a pull request that a workflow created or updated with `GITHUB_TOKEN`, creates a run that waits for "Approve workflows to run";
+  - other types (`labeled`, `edited`, `closed`) create no run;
+  - a run that waits for approval for longer than 30 days expires as failed.
+- GitHub documentation, "Troubleshooting required status checks": checks of a `workflow_dispatch` run do not satisfy a required status check in a branch ruleset. Only runs from `push`, `pull_request`, `pull_request_review`, `pull_request_target`, `deployment` and `deployment_status` count, and the latest check suite of each workflow is evaluated.
+- `bump-label.yml` reads the labels live through the API, so an approved run sees the labels at run time, including the bot's own label.
+- A bot push of `release/next` to an open release pull request (`synchronize`) is covered by the GitHub documentation and not yet observed.
+- Not established: which copy of each check the merge box showed.
 
-The analysis is read-only, using the GitHub REST API and GitHub docs through a web-fetch agent (the repo is public). It establishes:
-1. The required checks of the `main` ruleset, and whether they are bound to a source.
-2. For each release pull request so far: the check runs on its head SHA, the event of each run, and which runs the merge box counted.
-3. Whether every bot push of `release/next` produces `pull_request` runs of `CI` and `Bump label` that wait for approval.
-4. Whether a bot label change after the push can leave the approved `Bump label` run with a stale result.
-5. What the dispatch runs give that the approved runs do not.
+Changes (D6):
+1. `release-pr.yml`: the step "Dispatch CI and the bump label check on release/next" (lines 367-379) and the `build` job's `actions: write` (line 23) are removed. The job's other permissions stay.
+2. `bump-label.yml`: the `workflow_dispatch` trigger and its comment (lines 8-9) are removed.
+3. `ci.yml`: the comment above `workflow_dispatch` (line 12) loses its `release/next` example. The manual `workflow_dispatch` trigger stays.
+4. `bump-label.yml`: the code that only a dispatch reaches is removed: the pull-request lookup when `PR_NUMBER` is empty (lines 43-63), the `github.ref_name` fallbacks in `HEAD_REF` (line 27) and the concurrency group (line 16), and the `REPO_OWNER` variable the lookup alone used. The check for a non-numeric `PR_NUMBER` stays.
+5. `docs/ci-pipeline.md` describes the workflows as they are after the change:
+   - the section "`ci.yml` can be dispatched" (115-125) keeps the manual dispatch and the statement that a `workflow_dispatch` run does not satisfy a required check;
+   - the `bump-label.yml` bullets (330-355) lose the dispatch trigger, the bot dispatch and the pull-request lookup;
+   - the section "The release bot dispatches checks and rewrites the body preview on label changes" (357-372) gets a heading and text without the dispatch;
+   - at line 113, "and the `stage-branch` skill's naming convention" is removed; the rest of that sentence stays.
+6. `docs/ci-flow.md` describes the workflows as they are after the change: facts from the workflow files only, no quoted comments, no absence facts, no cross-references, no history. The places affected are:
+   - the `bump-label.yml` trigger row (66);
+   - the dispatch table and its bullets (88-107);
+   - the `HEAD_REF`/`PR_NUMBER` bullet (603);
+   - the `release-pr.yml` dispatch step (1261-1268);
+   - the event row for a dispatch of `bump-label.yml` (2119);
+   - in "Not established": the row on two runs of one workflow on the same commit (2272) stays, and its third cell names only the checks `build + test (x64)` and `build + test (x86)` after a manual dispatch of `ci.yml` on `release/next`; the bot pull request's `synchronize` behaviour is listed there.
+7. Verification: actionlint with shellcheck on `PATH` is clean; on the branch's pull request, both `build + test (x86)` and `build + test (x64)` are green.
+8. After the merge, the following is observed read-only. It is checked on the head SHA of the first release pull request, and again on the new head SHA at the first bot push of `release/next` to an open release pull request:
+   - before approval, the runs of `CI` and `Bump label` on the head SHA wait for approval and do no work;
+   - the runs of `CI` and `Bump label` on the head SHA have the event `pull_request`, one per workflow;
+   - after approval, the three required checks are green and the pull request is mergeable.
+   If one of these fails, it is reported to the user, and no workflow changes without the user's decision.
 
-The result is written to `docs/ci-pipeline.md` and `docs/ci-flow.md`; the not-established row is resolved or kept with its reason. Then the user decides D6.
-- **If A:** remove the dispatch step and `actions: write` from the `build` job; remove the `workflow_dispatch` trigger and its comment from `bump-label.yml`; drop the release-bot wording in `ci.yml:13`, which keeps its manual dispatch.
-- **If B:** docs only.
-
-In both cases, the mention of the `stage-branch` skill at `docs/ci-pipeline.md:113` is removed; the rest of that sentence stays.
-
-Workflow files change only after `chore/build-cleanup` is merged (see section 4).
+Branch 3 is cut from `main` after `chore/build-cleanup` is merged (see section 4).
 
 ### TEST-9 – coverage audit (owner `test-engineer`)
 
@@ -175,18 +196,20 @@ Known modules: `src/core` (buffer-copy, input-text, json-value, type-conversion,
 |---|---|---|---|---|
 | 1 | `fix/exception-boundary` | CPP-47, TEST-26, the code docs (section 3) | 1a cut (`build-pipeline-engineer`); 1b code and docs (`cpp-implementer`); 1c tests (`test-engineer`); 1d build and test x86 and x64 (`test-engineer`); 1e review: no table or `/MT` change, codes as in section 5, every shim of rows 1-18 covered (`code-reviewer`); 1f plan status (`plan-writer` via `planner`). Releases a patch | The user merges |
 | 2 | `chore/build-cleanup` | BPE-13 including D4, D5a outside `src/`/`tests/`, D5b, the coverage tool and `make coverage` with the trial, T1-T5 | 2a cut; 2b list of pointer hits; 2c edits (`build-pipeline-engineer`); 2d coverage trial x86 and x64, stop and report on failure; 2e verification from section 3 on both architectures; 2f review: flags unchanged, no pointer left in the files touched (`code-reviewer`); 2g plan status | None |
-| 3 | `chore/release-dispatch-analysis` | BPE-48, D6, the `stage-branch` skill mention at `docs/ci-pipeline.md:113` | 3a analysis, read-only (`build-pipeline-engineer`); 3b docs finding and the `docs/ci-pipeline.md:113` edit; 3c the user decides D6; 3d workflow change if A, only after branch 2 is merged and branch 3 is updated from `main`; 3e actionlint and review (`code-reviewer`); 3f plan status | Before 3d |
+| 3 | `chore/release-dispatch-analysis` | BPE-48 and D6: workflow changes 1-4 and docs changes 5-6 from section 3 | 3a cut from `main` after branch 2 is merged; 3b workflow changes (`build-pipeline-engineer`); 3c `docs/ci-pipeline.md` and `docs/ci-flow.md` (`build-pipeline-engineer`); 3d actionlint, and `build + test (x86)` and `build + test (x64)` green on the pull request; 3e review: only the dispatch and the code that only it reaches are removed, `ci.yml` keeps its manual dispatch, the docs match the workflow files (`code-reviewer`); 3f plan status; 3g after the merge, observation of the first release pull request and of the first bot push of `release/next` to an open release pull request (`build-pipeline-engineer`, read-only) | The user merges; the result of 3g goes to the user |
 | 4 | `chore/consistency-review` | TEST-9, D5a in `src/` and `tests/`, REV-10 | 4a cut after branches 1 and 2 are merged; 4b `make coverage` on x86 and x64, tests or gaps, `docs/test-coverage.md` (`test-engineer`); 4c comments in `src/` and `tests/` per D5a; the CAPL naming-convention statement in `exports.cpp` is trimmed, never removed (`cpp-implementer`); 4d consistency review (`code-reviewer`); 4e dead code in one commit; 4f build, test and coverage on x86 and x64; 4g re-review (`code-reviewer`); 4h master plan: Stage 15 complete, its rows removed (`plan-writer` via `planner`) | None unless 4e reaches a status code or CI output |
 
-Branches 1, 2 and 3 may run in parallel:
+Branches 1 and 2 may run in parallel:
 - Branch 1 shares no file with 2 or 3. New test files need no `Makefile` edit, because the test sources are collected by `$(wildcard ...)`. `docs/status-codes.md` belongs to branch 1.
-- Branches 2 and 3 overlap only in `ci.yml`, `bump-label.yml` and `release-pr.yml`, which is why step 3d waits for branch 2.
+- Branches 2 and 3 overlap in `ci.yml`, `bump-label.yml` and `release-pr.yml`, which is why branch 3 is cut after branch 2 is merged.
 
 Branch 4 starts after branches 1 and 2 are merged.
 
 Status of branch 1 (`fix/exception-boundary`): CPP-47 and TEST-26 are done. The builds on x86 and x64 have 0 warnings, the tests pass 748 of 748 on x86 and on x64, and `code-reviewer` found no Must-fix and no Should-fix. The branch is merged into main (#59).
 
-Status of branch 2 (`chore/build-cleanup`): BPE-13 is done. Main, with branch 1, is merged into the branch. The builds on x86 and x64 succeed, the tests pass 748 of 748 on x86 and on x64, `make coverage` measures 86.6% of lines on x86 and 85.9% on x64, `make -n` of the build and test targets is unchanged on both architectures, actionlint is clean, and `code-reviewer` found no Must-fix. The branch waits for the user's push and merge.
+Status of branch 2 (`chore/build-cleanup`): BPE-13 is done. Main, with branch 1, is merged into the branch. The builds on x86 and x64 succeed, the tests pass 748 of 748 on x86 and on x64, `make coverage` measures 86.6% of lines on x86 and 85.9% on x64, `make -n` of the build and test targets is unchanged on both architectures, actionlint is clean, and `code-reviewer` found no Must-fix. The branch is merged into main (#61).
+
+Status of branch 3 (`chore/release-dispatch-analysis`): changes 1-6 of BPE-48 from section 3 are done. actionlint with shellcheck on `PATH` and `git diff --check` are clean, and `code-reviewer` found no Must-fix and no Should-fix. The branch changes no C++ code, so no local build or test was run; `build + test (x86)` and `build + test (x64)` run on the pull request (step 3d). The branch waits for the user's push and merge; step 3g follows the merge.
 
 ## 5. Decisions in force
 
@@ -196,7 +219,7 @@ Status of branch 2 (`chore/build-cleanup`): BPE-13 is done. Main, with branch 1,
 - **D4:** `make clean` removes `build/` only, and the help and docs say exactly that.
 - **D5a:** comments point nowhere. Rule text (into the `project-docs` skill, T4): "A comment states briefly what the code does and why, in its own words. It points nowhere: no skill, no `docs/` file, no `CLAUDE.md`, no plan. It names another source file only when the two must change together. Longer rationale lives in `docs/<topic>.md`, without a pointer from the code. Text a user reads at runtime (error messages, script help) may say to see the project documentation, without naming a file or section."
 - **D5b:** the plan-tie rule covers scripts.
-- **D6 (open):** after the BPE-48 analysis, either A (remove the dispatch, as in section 3) or B (keep it and document what it gives).
+- **D6:** A. `release-pr.yml` dispatches neither `ci.yml` nor `bump-label.yml`, and its `build` job has no `actions: write`. The release pull request's required checks come only from its `pull_request` runs. Right after the bot opens or updates the release pull request, no check runs until the user selects "Approve workflows to run"; then `CI` and `Bump label` each run once on the head SHA. `bump-label.yml` has no `workflow_dispatch`; `ci.yml` keeps its manual `workflow_dispatch`.
 - **D7:** coverage is measured locally with OpenCppCoverage 0.9.9.0 through `make coverage`, line coverage of `src/` only, without a CI job. `docs/test-coverage.md` lists only intentional gaps with reasons.
 - **Dependabot:** not used. Action pins and dependencies are updated by hand.
 
@@ -226,7 +249,9 @@ Status of branch 2 (`chore/build-cleanup`): BPE-13 is done. Main, with branch 1,
 - OpenCppCoverage is archived upstream. A future toolset whose PDBs it cannot read stops `make coverage` until the tool is replaced.
 - The coverage build parameters must not leak into `make test` or the DLL build. The `make -n` comparison on both architectures guards this.
 - The pointer sweep can break a runtime message or the comment-based help. Review step 2f reads every changed runtime text.
-- D6 A without solid evidence can leave the release pull request without required checks. The workflow changes only after the user decides, and the next release pull request is observed.
+- No release pull request so far had a bot push of `release/next` while it was open. The GitHub documentation covers that case: it creates `pull_request` runs that wait for approval. Step 3g observes it at its first occurrence and reports to the user.
+- A `pull_request` run that waits for approval for longer than 30 days expires as failed, and the release pull request's required checks then end as failed.
+- A manual dispatch of `ci.yml` on `release/next` adds a second copy of `build + test (x86)` and `build + test (x64)` on the same commit. According to the GitHub documentation, that copy does not satisfy the ruleset.
 
 ## 8. What Stage 15 does not do
 

@@ -110,17 +110,17 @@ working-branch prefixes (`feat/**`, `stage/**`, `chore/**`, `fix/**`,
 that a release tag push (`vX.Y.Z`) does not also match this trigger and
 race `release.yml`. A branch filter means tag pushes no longer match `push`
 at all. The five prefixes here must stay in sync with `auto-pr.yml`'s
-trigger filter and the `stage-branch` skill's naming convention.
+trigger filter.
 
 ## `ci.yml` can be dispatched
 
 `ci.yml` also has a `workflow_dispatch` trigger without inputs. A dispatch on
 a branch runs the same jobs as a push and attaches `build + test (x86)` and
 `build + test (x64)` to that branch's tip commit, so a branch that no `push`
-filter covers can still get checks with those names. Dispatching needs
-`actions: write`. According to the GitHub documentation ("Troubleshooting
-required status checks"), checks of a `workflow_dispatch` run do not satisfy a
-required status check in a branch ruleset. The release pull request therefore
+filter covers can still get checks with those names. According to the GitHub
+documentation ("Troubleshooting required status checks"), checks of a
+`workflow_dispatch` run do not satisfy a required status check in a branch
+ruleset. The release pull request therefore
 relies on its `pull_request` runs, which a user approves with "Approve
 workflows to run".
 
@@ -327,49 +327,40 @@ carries exactly one label starting with `bump:`; zero, or two or more, ends
 red with an `::error::` message. The workflow only reads: it never adds or
 removes a label.
 
-- Triggers: `pull_request` (`opened`, `synchronize`, `reopened`, `labeled`,
-  `unlabeled`) and `workflow_dispatch`. The release bot dispatches it on
-  `release/next` after every rebuild, because its own label changes start no
-  run and the `pull_request` runs of its pull request wait for approval. A pull
-  request opened by `auto-pr.yml` gets no dispatch, so its `bump label` check
-  comes only from a `pull_request` run, and the first one waits for approval.
-  A dispatch attaches the check to the tip SHA of
-  the branch it runs on. A label change made by a person on the release pull
-  request starts a `pull_request` run that re-evaluates and lands on the head
-  SHA. Label events cannot be filtered by label at the trigger, so a label
-  change on any pull request runs the job, which is green outside
-  `release/next`.
+- Trigger: `pull_request` (`opened`, `synchronize`, `reopened`, `labeled`,
+  `unlabeled`). A pull request opened or updated by a workflow with
+  `GITHUB_TOKEN`, such as one from `auto-pr.yml` or the release bot, gets a
+  run that waits for "Approve workflows to run". A label change made by a
+  person starts a run that re-evaluates and lands on the head SHA. Label events
+  cannot be filtered by label at the trigger, so a label change on any pull
+  request runs the job, which is green outside `release/next`.
 - Reading the labels: always live through the API
   (`gh api repos/<repo>/pulls/<n>`), never from the event payload, because a
   re-run of a run replays the original payload and would show labels that are
-  no longer there. For `pull_request` the number comes from the event; for a
-  dispatch it comes from the open pull request whose head is
-  `<owner>:release/next`.
-- Fails closed: on `release/next` a dispatch with no open pull request, with
-  more than one, or an API error ends red, as does a label read failure. A red
-  result from a dispatch that ran before the pull request existed is replaced
-  by the next run.
-- Concurrency: `opened`, `synchronize`, `reopened` and dispatch runs share a
-  group per branch and a newer run cancels an older one. `labeled` and
-  `unlabeled` runs have a group per pull request and never cancel a running
-  one, so the last label change is evaluated last.
+  no longer there. The number comes from the event.
+- Fails closed: a label read failure ends red, as does a pull request number
+  that is not numeric.
+- Concurrency: `opened`, `synchronize` and `reopened` runs share a group per
+  head branch and a newer run cancels an older one. `labeled` and `unlabeled`
+  runs have a group per pull request and never cancel a running one, so the
+  last label change is evaluated last.
 
-## The release bot dispatches checks and rewrites the body preview on label changes
+## The release bot rewrites the body preview on label changes
 
 Events created with `GITHUB_TOKEN` (a push, a label change) start no workflow
-runs, except `workflow_dispatch` and `repository_dispatch`. `release-pr.yml`
-has two jobs because of that.
+runs, except `workflow_dispatch` and `repository_dispatch`. A `pull_request`
+event of type `opened`, `synchronize` or `reopened` for a pull request that a
+workflow created or updated with `GITHUB_TOKEN` creates a run that waits for
+"Approve workflows to run", and each required check of the release pull request
+runs once after that approval. The bot's label changes start no run; the
+approved `bump label` run reads the labels live. `release-pr.yml` has two jobs.
 
 - `build` (triggers `push` to `main` and `workflow_dispatch`; skipped on the
-  `pull_request` trigger). After pushing `release/next`, opening or updating
-  the pull request and keeping the single bump label, it runs
-  `gh workflow run ci.yml --ref release/next` and the same for
-  `bump-label.yml`, so both see the final label and the pushed commit. Neither
-  workflow has dispatch inputs. A failed dispatch ends the job with
-  `::error::`, and nothing is dispatched when the rebuild is skipped. The
-  job needs `actions: write` for this. It looks `release/next` up on the
-  remote by its full ref, `refs/heads/release/next`, because a short name also
-  matches a ref that merely ends in it.
+  `pull_request` trigger). It ends after pushing `release/next`, opening or
+  updating the pull request and keeping the single bump label. When nothing is
+  left to release, it looks `release/next` up on the remote by its full ref,
+  `refs/heads/release/next`, because a short name also matches a ref that merely
+  ends in it, and deletes the branch.
 - `labels` (trigger `pull_request` `labeled` and `unlabeled` on `main`).
   Runs only when the head branch is `release/next` in this repository (a fork
   is excluded by comparing the head repository) and the changed label starts
