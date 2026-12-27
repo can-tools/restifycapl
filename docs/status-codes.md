@@ -19,7 +19,7 @@ lives in its own file instead, included by all three (and by
 from `restifyReadVersion` (`src/module/exports.cpp`), predating this enum.
 They were absorbed into `Status` rather than given new numbers, because
 CAPL scripts already depend on these exact values at runtime
-(`capl-export-contract`) -- renumbering any of them would silently break
+-- renumbering any of them would silently break
 every script built against the DLL's first exported operation.
 
 `VersionResourceUnavailable` is declared here so the numbering space has a
@@ -34,7 +34,9 @@ version-resource read that yields it has no place in CANoe-unaware code).
   `-37..-39` are free.
 
 Each range has exactly one owning layer, so a future addition never has to
-guess where the next free number is.
+guess where the next free number is. The one exception is `-35`
+(`InternalError`): it lives in the mapping range but is shared by every layer,
+and it is what rows 1-29 return for any unexpected failure inside the DLL.
 
 ## `-4..-6`
 
@@ -63,7 +65,7 @@ type" there; see `docs/capl-json-surface.md`.
 
 | `Status` | Meaning |
 |---|---|
-| `NetworkError` | The transfer failed (DNS, connect, send/recv, redirect limit) -- also the catch-all for any unmapped `CURLcode`. |
+| `NetworkError` | The transfer failed (DNS, connect, send/recv, redirect limit) -- also the catch-all for any unmapped `CURLcode`. It means a network failure only; an unexpected failure inside the DLL is `InternalError` (-35). |
 | `Timeout` | Connect or total timeout expired -- libcurl cannot distinguish the two, so one code covers both. |
 | `TlsError` | TLS/Schannel handshake or certificate verification failed, kept distinct from `NetworkError`. |
 | `TransportInitFailed` | `curl_global_init` or `curl_easy_init` failed -- process-level, not request-level. |
@@ -90,5 +92,5 @@ type" there; see `docs/capl-json-surface.md`.
 | `DocumentTooLarge` | The JSON input is larger than 1 MiB. |
 | `NestingTooDeep` | The JSON nesting is deeper than 64 levels. |
 | `TooManyEntries` | The document flattens to more than 10,000 entries. |
-| `InternalError` | An unexpected failure inside the DLL, for example out of memory; no exception crosses into CANoe. |
+| `InternalError` | An unexpected failure inside the DLL, for example out of memory; no exception crosses into CANoe. Shared by all layers and returned by rows 1-29 (`restifyReadVersion`, the sync and async HTTP functions and the JSON functions). An asynchronous request whose transfer hit such a failure completes with `requestStatus` -35. |
 | `KeyTextTooLarge` | The flattened keys would total more than 4 MiB. |

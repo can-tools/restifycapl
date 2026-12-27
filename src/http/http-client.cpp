@@ -169,12 +169,12 @@ class CurlTransport : public HttpTransport {
 };
 
 Status CurlTransport::Perform(const HttpRequest& request, HttpResponse& response) {
-  EnsureCurlInitialized();
-  if (!g_curlInitOk) {
-    return Status::TransportInitFailed;
-  }
-
   try {
+    EnsureCurlInitialized();
+    if (!g_curlInitOk) {
+      return Status::TransportInitFailed;
+    }
+
     response.statusCode = 0;
     response.body.clear();
     response.headers.clear();
@@ -284,7 +284,7 @@ Status CurlTransport::Perform(const HttpRequest& request, HttpResponse& response
 
     return Status::Ok;
   } catch (...) {
-    return Status::NetworkError;
+    return Status::InternalError;
   }
 }
 

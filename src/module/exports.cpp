@@ -133,7 +133,8 @@ long CopyOwnVersionString(char* buffer, unsigned long bufferSize) {
 // Writes this DLL's build-version string (see CopyOwnVersionString above)
 // into the caller-supplied buffer. Returns Status::Ok (0) on success, or a
 // negative Status value (see CopyOwnVersionString) -- most commonly
-// Status::BufferTooSmall (-2) if the caller's buffer is too small.
+// Status::BufferTooSmall (-2) if the caller's buffer is too small. Any
+// exception becomes Status::InternalError (-35).
 //
 // extern "C": avoids C++ name mangling tying this symbol to a specific
 // compiler version (capl-export-contract standing rule). CAPLPASCAL:
@@ -149,7 +150,11 @@ long CopyOwnVersionString(char* buffer, unsigned long bufferSize) {
 // ------------------------------------------------------------------------
 extern "C" long CAPLPASCAL restifyReadVersion(char* buffer,
                                                unsigned long bufferSize) {
-  return CopyOwnVersionString(buffer, bufferSize);
+  try {
+    return CopyOwnVersionString(buffer, bufferSize);
+  } catch (...) {
+    return static_cast<long>(Status::InternalError);
+  }
 }
 
 // ------------------------------------------------------------------------

@@ -5,14 +5,18 @@
 
 #include <array>
 #include <cstdint>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "core/status.h"
+#include "../test-support/alloc-failure.h"
 #include "../test-support/status-print.h"
 #include "fake-transport.h"
+#include "throwing-transport.h"
 
 namespace {
 
@@ -918,4 +922,146 @@ TEST(ExecutePatchSync, UnterminatedBodyTextIsRejectedBeforeAnyTransportCall) {
   EXPECT_EQ(transport.CallCount(), 0);
   EXPECT_EQ(httpStatusCode, kStatusSentinel);
   EXPECT_EQ(responseBodyLength, kLengthSentinel);
+}
+
+// ---------------------------------------------------------------------------
+// Exceptions never leave the text API: every failure inside is InternalError.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+struct SyncCallResults {
+  Status get;
+  Status del;
+  Status post;
+  Status put;
+  Status patch;
+  Status request;
+};
+
+SyncCallResults CallEverySyncFunction(HttpClient& client, const TextParam& url,
+                                       const TextParam& headers) {
+  const TextParam body("payload");
+  const TextParam method("POST");
+  std::array<char, 64> responseBody{};
+  const auto bodySize = static_cast<std::uint32_t>(responseBody.size());
+  std::int32_t httpStatusCode = kStatusSentinel;
+  std::uint32_t responseBodyLength = kLengthSentinel;
+
+  SyncCallResults results;
+  results.get = ExecuteGetSync(client, url.Data(), url.Size(), headers.Data(), headers.Size(),
+                                responseBody.data(), bodySize, httpStatusCode, responseBodyLength);
+  results.del = ExecuteDeleteSync(client, url.Data(), url.Size(), headers.Data(), headers.Size(),
+                                   responseBody.data(), bodySize, httpStatusCode,
+                                   responseBodyLength);
+  results.post = ExecutePostSync(client, url.Data(), url.Size(), headers.Data(), headers.Size(),
+                                  body.Data(), body.Size(), responseBody.data(), bodySize,
+                                  httpStatusCode, responseBodyLength);
+  results.put = ExecutePutSync(client, url.Data(), url.Size(), headers.Data(), headers.Size(),
+                                body.Data(), body.Size(), responseBody.data(), bodySize,
+                                httpStatusCode, responseBodyLength);
+  results.patch = ExecutePatchSync(client, url.Data(), url.Size(), headers.Data(), headers.Size(),
+                                    body.Data(), body.Size(), responseBody.data(), bodySize,
+                                    httpStatusCode, responseBodyLength);
+  results.request = ExecuteRequestSync(client, method.Data(), method.Size(), url.Data(), url.Size(),
+                                        headers.Data(), headers.Size(), body.Data(), body.Size(), 0,
+                                        0, 0, responseBody.data(), bodySize, httpStatusCode,
+                                        responseBodyLength);
+  return results;
+}
+
+void ExpectAllInternalError(const SyncCallResults& results) {
+  EXPECT_EQ(results.get, Status::InternalError);
+  EXPECT_EQ(results.del, Status::InternalError);
+  EXPECT_EQ(results.post, Status::InternalError);
+  EXPECT_EQ(results.put, Status::InternalError);
+  EXPECT_EQ(results.patch, Status::InternalError);
+  EXPECT_EQ(results.request, Status::InternalError);
+}
+
+}  // namespace
+
+TEST(SyncTextApiExceptionBoundary, TransportThrowingBadAllocIsInternalErrorForEveryFunction) {
+  ThrowingTransport transport([](HttpResponse&) { throw std::bad_alloc(); });
+  HttpClient client(transport);
+
+  const SyncCallResults results = CallEverySyncFunction(client, TextParam("http://example.invalid/"), TextParam(""));
+
+  ExpectAllInternalError(results);
+  EXPECT_EQ(transport.CallCount(), 6);
+}
+
+TEST(SyncTextApiExceptionBoundary, TransportThrowingStdExceptionIsInternalErrorForEveryFunction) {
+  ThrowingTransport transport([](HttpResponse&) { throw std::runtime_error("boom"); });
+  HttpClient client(transport);
+
+  const SyncCallResults results = CallEverySyncFunction(client, TextParam("http://example.invalid/"), TextParam(""));
+
+  ExpectAllInternalError(results);
+  EXPECT_EQ(transport.CallCount(), 6);
+}
+
+TEST(SyncTextApiExceptionBoundary, TransportThrowingNonStdTypeIsInternalErrorForEveryFunction) {
+  ThrowingTransport transport([](HttpResponse&) { throw 42; });
+  HttpClient client(transport);
+
+  ExpectAllInternalError(CallEverySyncFunction(client, TextParam("http://example.invalid/"), TextParam("")));
+}
+
+TEST(SyncTextApiExceptionBoundary, TransportExceptionIsNotReportedAsNetworkError) {
+  ThrowingTransport transport([](HttpResponse&) { throw std::runtime_error("boom"); });
+  HttpClient client(transport);
+
+  const SyncCallResults results = CallEverySyncFunction(client, TextParam("http://example.invalid/"), TextParam(""));
+
+  EXPECT_NE(results.get, Status::NetworkError);
+  EXPECT_NE(results.post, Status::NetworkError);
+  EXPECT_NE(results.request, Status::NetworkError);
+}
+
+TEST(SyncTextApiExceptionBoundary, AllocationFailureInsideTextApiIsInternalErrorBeforeTransport) {
+  FakeTransport transport;
+  HttpClient client(transport);
+  const TextParam longUrl("http://example.invalid/" + std::string(64, 'p'));
+  const TextParam longHeaders("X-Long-Header-Name: a-long-header-value-of-some-length");
+  SyncCallResults results;
+  int failedAllocations = 0;
+  {
+    FailAllocations failAllocations;
+    results = CallEverySyncFunction(client, longUrl, longHeaders);
+    failedAllocations = g_failedAllocations;
+  }
+
+  ExpectAllInternalError(results);
+  EXPECT_GT(failedAllocations, 0);
+  EXPECT_EQ(transport.CallCount(), 0);
+}
+
+TEST(SyncTextApiExceptionBoundary, ParseHeaderBlockAllocationFailureIsInternalError) {
+  const std::string block = "X-Long-Header-Name: a-long-header-value-of-some-length";
+  std::vector<HttpHeader> out;
+  Status status;
+  {
+    FailAllocations failAllocations;
+    status = ParseHeaderBlock(block, out);
+  }
+
+  EXPECT_EQ(status, Status::InternalError);
+}
+
+TEST(SyncTextApiExceptionBoundary, FunctionsStillWorkAfterAnInternalError) {
+  ThrowingTransport throwing([](HttpResponse&) { throw std::bad_alloc(); });
+  HttpClient throwingClient(throwing);
+  ExpectAllInternalError(CallEverySyncFunction(throwingClient, TextParam("http://example.invalid/"), TextParam("")));
+
+  FakeTransport transport;
+  HttpResponse scripted;
+  scripted.statusCode = 200;
+  scripted.body = "ok";
+  transport.SetResult(Status::Ok, scripted);
+  HttpClient client(transport);
+  const SyncCallResults results = CallEverySyncFunction(client, TextParam("http://example.invalid/"), TextParam(""));
+
+  EXPECT_EQ(results.get, Status::Ok);
+  EXPECT_EQ(results.request, Status::Ok);
 }

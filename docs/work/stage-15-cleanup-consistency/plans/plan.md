@@ -55,7 +55,7 @@ Not in scope: null CAPL reference pointers, and SEH faults (`catch (...)` under 
 
 Changes (owner `cpp-implementer`):
 1. `restifyReadVersion` gets a `try`/`catch (...)` that returns `-35`.
-2. Every function of `sync-text-api.cpp` and `async-text-api.cpp` called from a shim gets a `try`/`catch (...)` that returns `-35`, in the pattern of `json-text-api.cpp`. The boundary sits in the text-API layer so tests reach it without CANoe.
+2. The text-API layer catches with `try`/`catch (...)` and returns `-35`, in the pattern of `json-text-api.cpp`. The `try` sits in the shared helpers `ExecuteNoBodyVerb`, `ExecuteBodyVerb` and `ExecuteRequestSync` (sync), in the three helpers `DispatchNoBodyVerb`, `DispatchBodyVerb` and `DispatchRequestAsync`, and in each `*AsyncResponse` function (async). `ParseHeaderBlock` keeps its own catch. The boundary sits in the text-API layer so tests reach it without CANoe.
 3. The two existing catches (`sync-operations.cpp:16-17`, `http-client.cpp:286-288`) return `-35` instead of `-18`.
 4. `EnsureCurlInitialized` moves inside `Perform`'s `try`.
 5. `WorkerLoop` gets a last-resort `catch (...)` around the transfer. The request's result is then `-35`, and the slot completes normally.
@@ -82,7 +82,7 @@ Tests to add:
 - A failure at worker start leaves the acquire and release counts equal.
 - After a failed dispatch the slot is `Free` and `requestId` is 0, a following dispatch succeeds, and all 8 slots are still usable.
 
-Row 1 lives in the export glue and is not unit-testable. TEST-9 lists it as an intentional gap. A path before the transport that can be reached only through an allocation hook in production code is not given one; it is listed as a gap too. Results are reported for x86 and x64.
+Accepted gaps: the catch blocks in `restifyReadVersion` and in `PollAsyncResponse`, `AwaitAsyncResponse`, `ReadAsyncResponse`, `DiscardAsyncResponse` and `DiscardAllAsyncResponses` cannot be provoked without a hook in production code, and `EnsureCurlInitialized` throwing inside `Perform` is not reachable. No hook is added; TEST-9 lists these gaps in `docs/test-coverage.md`. Results are reported for x86 and x64.
 
 ### BPE-13 – build-system cleanup (owner `build-pipeline-engineer`)
 
@@ -154,7 +154,7 @@ Workflow files change only after `chore/build-cleanup` is merged (see section 4)
 - a test is added;
 - it is listed as an intentional gap in the new `docs/test-coverage.md`, with its reason.
 
-Known modules: `src/core` (buffer-copy, input-text, json-value, type-conversion, json-path), `src/http` (http-client, sync-operations, sync-text-api, async-operations, async-text-api), `src/mapping` (json-flatten, json-quotes, json-accessors, json-document-store, json-text-api). Expected gaps include `src/module/exports.cpp` (export glue, CANoe only), the real libcurl transfer in `CurlTransport`, and allocation failures without a seam.
+Known modules: `src/core` (buffer-copy, input-text, json-value, type-conversion, json-path), `src/http` (http-client, sync-operations, sync-text-api, async-operations, async-text-api), `src/mapping` (json-flatten, json-quotes, json-accessors, json-document-store, json-text-api). Expected gaps include `src/module/exports.cpp` (export glue, CANoe only), the real libcurl transfer in `CurlTransport`, allocation failures without a seam, and the accepted gaps listed under TEST-26.
 
 `docs/test-coverage.md` holds only the intentional gaps and their reasons. It holds no coverage numbers, no history and no pointer to a plan.
 
@@ -183,6 +183,8 @@ Branches 1, 2 and 3 may run in parallel:
 - Branches 2 and 3 overlap only in `ci.yml`, `bump-label.yml` and `release-pr.yml`, which is why step 3d waits for branch 2.
 
 Branch 4 starts after branches 1 and 2 are merged.
+
+Status of branch 1 (`fix/exception-boundary`): CPP-47 and TEST-26 are done. The builds on x86 and x64 have 0 warnings, the tests pass 748 of 748 on x86 and on x64, and `code-reviewer` found no Must-fix and no Should-fix. The branch waits for the user's merge.
 
 Status of branch 2 (`chore/build-cleanup`): BPE-13 is done. The builds on x86 and x64 succeed, the tests pass 723 of 723 on x86 and on x64, `make coverage` measures 85.7% of lines on x86 and 85.4% on x64, `make -n` of the build and test targets is unchanged on both architectures, actionlint is clean, and `code-reviewer` found no Must-fix. The branch waits for the user's push and merge.
 

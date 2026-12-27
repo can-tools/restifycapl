@@ -18,43 +18,10 @@
 #include <gtest/gtest.h>
 
 #include "core/status.h"
+#include "../test-support/alloc-failure.h"
 #include "../test-support/status-print.h"
 #include "mapping/json-document-store.h"
 #include "mapping/json-flatten.h"
-
-namespace {
-
-// While a FailAllocations is alive, every operator new on this thread throws std::bad_alloc.
-thread_local bool t_failAllocations = false;
-thread_local int t_failedAllocations = 0;
-
-class FailAllocations {
- public:
-  FailAllocations() {
-    t_failedAllocations = 0;
-    t_failAllocations = true;
-  }
-  ~FailAllocations() { t_failAllocations = false; }
-  FailAllocations(const FailAllocations&) = delete;
-  FailAllocations& operator=(const FailAllocations&) = delete;
-};
-
-}  // namespace
-
-void* operator new(std::size_t size) {
-  if (t_failAllocations) {
-    ++t_failedAllocations;
-    throw std::bad_alloc();
-  }
-  if (void* const memory = std::malloc(size != 0 ? size : 1)) {
-    return memory;
-  }
-  throw std::bad_alloc();
-}
-
-void operator delete(void* memory) noexcept { std::free(memory); }
-
-void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
 
 namespace {
 
@@ -1530,7 +1497,7 @@ TEST(TextApiInternalError, ParseReportsInternalErrorWhenAllocationFailsAndConsum
   {
     FailAllocations failAllocations;
     status = ParseJsonDocument(store, json.c_str(), static_cast<std::uint32_t>(json.size() + 1), id);
-    failedAllocations = t_failedAllocations;
+    failedAllocations = g_failedAllocations;
   }
   EXPECT_EQ(status, Status::InternalError);
   EXPECT_GT(failedAllocations, 0);
@@ -1549,7 +1516,7 @@ TEST(TextApiInternalError, ReadValueReportsInternalErrorWhenAllocationFailsAndSt
   {
     FailAllocations failAllocations;
     status = ReadJsonValue(store, id, "/k", 3, value.Data(), value.Size(), type);
-    failedAllocations = t_failedAllocations;
+    failedAllocations = g_failedAllocations;
   }
   EXPECT_EQ(status, Status::InternalError);
   EXPECT_GT(failedAllocations, 0);
@@ -1853,7 +1820,7 @@ TEST(TextApiInternalError, TypedReadsReportInternalErrorWhenAllocationFailsZeroT
     doubleStatus = ReadJsonDouble(store, id, path.c_str(), SizeWithNul(path), doubleOut);
     boolStatus = ReadJsonBool(store, id, boolPath.c_str(), SizeWithNul(boolPath), boolOut);
     countStatus = CountJsonElements(store, id, listPath.c_str(), SizeWithNul(listPath), countOut);
-    failedAllocations = t_failedAllocations;
+    failedAllocations = g_failedAllocations;
   }
   EXPECT_GT(failedAllocations, 0);
   EXPECT_EQ(longStatus, Status::InternalError);
@@ -2277,7 +2244,7 @@ TEST(TextApiInternalError, NormalizeReportsInternalErrorWhenAllocationFailsAndNo
   {
     FailAllocations failAllocations;
     status = NormalizeText(json, out);
-    failedAllocations = t_failedAllocations;
+    failedAllocations = g_failedAllocations;
   }
   EXPECT_EQ(status, Status::InternalError);
   EXPECT_GT(failedAllocations, 0);

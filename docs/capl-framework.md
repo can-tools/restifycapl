@@ -79,7 +79,9 @@ It is not a `.vmodule`; the DLL deliverable still has no auto-selection.
 The optional `version` argument of `#pragma library` is not used. It needs a
 `caplDllLibraryVersion` export the DLL does not have and a hand-written
 version number, which this project does not keep. The DLL version is shown at
-measurement start by both nodes through `restLibReadVersion`.
+measurement start by both nodes through `restLibReadVersion`. Besides `0`,
+`-1`, `-2` and `-3`, row 1 returns `-35` (`InternalError`) when something
+unexpected fails inside the DLL.
 
 ## Wrapper names
 

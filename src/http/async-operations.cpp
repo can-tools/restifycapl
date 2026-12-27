@@ -172,13 +172,20 @@ void AsyncEngine::FreeSlotContentsLocked(Slot& slot) {
 }
 
 bool AsyncEngine::StartWorkerLocked() {
+  auto context = std::make_unique<WorkerStartContext>(WorkerStartContext{this, nullptr});
   void* const moduleReference = lifetime_.AcquireModuleReference();
   if (moduleReference == nullptr) {
     return false;
   }
-
-  auto context = std::make_unique<WorkerStartContext>(WorkerStartContext{this, moduleReference});
-  if (!lifetime_.StartThread(&AsyncEngine::WorkerThreadEntry, context.get())) {
+  context->moduleReference = moduleReference;
+  bool started = false;
+  try {
+    started = lifetime_.StartThread(&AsyncEngine::WorkerThreadEntry, context.get());
+  } catch (...) {
+    lifetime_.ReleaseModuleReference(moduleReference);  // do not leak the reference on a throw
+    throw;
+  }
+  if (!started) {
     lifetime_.ReleaseModuleReference(moduleReference);
     return false;
   }
@@ -225,7 +232,13 @@ void AsyncEngine::WorkerLoop(void* moduleReference) {
     lock.unlock();
 
     HttpResponse response;
-    const Status result = pending->client->Perform(pending->request, response);
+    Status result;
+    try {
+      result = pending->client->Perform(pending->request, response);
+    } catch (...) {
+      response = HttpResponse();
+      result = Status::InternalError;
+    }
 
     lock.lock();
     if (pending->state == SlotState::Abandoned) {
@@ -244,6 +257,9 @@ Status AsyncEngine::Dispatch(HttpClient& client, const HttpRequest& request,
                               std::uint32_t& requestId) {
   requestId = 0;
 
+  // Built before any slot is touched so a failed allocation leaves the table unchanged.
+  HttpRequest requestCopy = request;
+
   std::unique_lock<std::mutex> lock(mutex_);
   Slot* const slot = FindSlotForDispatchLocked();
   if (slot == nullptr) {
@@ -255,7 +271,7 @@ Status AsyncEngine::Dispatch(HttpClient& client, const HttpRequest& request,
   const std::uint32_t id = MintIdLocked();
   slot->id = id;
   slot->client.emplace(client);
-  slot->request = request;
+  slot->request = std::move(requestCopy);
   slot->request.cancelFlag = &slot->cancelFlag;
   slot->state = SlotState::Pending;
 
@@ -266,7 +282,15 @@ Status AsyncEngine::Dispatch(HttpClient& client, const HttpRequest& request,
   // stale idle count and both skip starting a worker, stranding one of
   // them behind a single busy worker despite pool headroom.
   if (CountPendingSlotsLocked() > idleWorkers_ && liveWorkers_ < kAsyncRequestSlotCount) {
-    if (!StartWorkerLocked()) {
+    bool started = false;
+    try {
+      started = StartWorkerLocked();
+    } catch (...) {
+      FreeSlotContentsLocked(*slot);
+      slot->state = SlotState::Free;
+      throw;
+    }
+    if (!started) {
       FreeSlotContentsLocked(*slot);
       slot->state = SlotState::Free;
       return Status::AsyncStartFailed;

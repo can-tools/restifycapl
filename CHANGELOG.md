@@ -8,6 +8,33 @@ is prepared and are not written by hand; the oldest section predates the
 generator. Headings are the first 12 characters of
 the commit hash the release is based on, and there are no version numbers in files.
 
+## [acfe7b732fa1] - 2026-12-27
+
+### Fixed
+
+- return -35 instead of crashing or reporting a network error when the DLL fails internally ([#59](https://github.com/can-tools/restifycapl/pull/59))
+
+### Development
+
+- docs/readme-version-and-stage-references ([#40](https://github.com/can-tools/restifycapl/pull/40))
+- chore/ci-verify-draft-retry ([#42](https://github.com/can-tools/restifycapl/pull/42))
+- docs/plan-stage-status-line ([#43](https://github.com/can-tools/restifycapl/pull/43))
+- docs/ci-flow-rewrite ([#44](https://github.com/can-tools/restifycapl/pull/44))
+- chore/ci-yml-branch-filter-comment ([#45](https://github.com/can-tools/restifycapl/pull/45))
+- docs/plan-stage-7-closeout ([#46](https://github.com/can-tools/restifycapl/pull/46))
+- chore/ci-node24-msvc-activation ([#47](https://github.com/can-tools/restifycapl/pull/47))
+- docs/plan-node20-closeout ([#48](https://github.com/can-tools/restifycapl/pull/48))
+- chore/github-pages-presentation ([#49](https://github.com/can-tools/restifycapl/pull/49))
+- chore/presentation-updates ([#50](https://github.com/can-tools/restifycapl/pull/50))
+- chore/github-presentation-next ([#51](https://github.com/can-tools/restifycapl/pull/51))
+- chore/sequence ([#52](https://github.com/can-tools/restifycapl/pull/52))
+- chore/presentation-acronyms ([#53](https://github.com/can-tools/restifycapl/pull/53))
+- docs/plan-current-state ([#54](https://github.com/can-tools/restifycapl/pull/54))
+- chore/decouple-skills-from-plan ([#55](https://github.com/can-tools/restifycapl/pull/55))
+- docs/readme-example-functions ([#56](https://github.com/can-tools/restifycapl/pull/56))
+- chore/presentation-fixes ([#57](https://github.com/can-tools/restifycapl/pull/57))
+- docs/stage-15-plan ([#58](https://github.com/can-tools/restifycapl/pull/58))
+
 ## [e5edcea4b23a] - 2026-10-28
 
 ### Fixed
@@ -159,5 +186,6 @@ Reference documentation: [docs/capl-sync-surface.md](https://github.com/can-tool
 - Every action `uses:` in workflows and composite actions is pinned to a full
   40-character commit SHA with a trailing version comment.
 
+[acfe7b732fa1]: https://github.com/can-tools/restifycapl/commit/acfe7b732fa1266e986981b5d09f755be4aa0d81
 [e5edcea4b23a]: https://github.com/can-tools/restifycapl/commit/e5edcea4b23a78c3e940d47b5b5db62d4b6bf802
 [0d0f52240d49]: https://github.com/can-tools/restifycapl/commit/0d0f52240d4976240efcd619384e770c09abda2c
