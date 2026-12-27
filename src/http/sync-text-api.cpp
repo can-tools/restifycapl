@@ -57,30 +57,34 @@ Status ExecuteNoBodyVerb(HttpClient& client, HttpMethod method, const char* urlT
                           std::uint32_t urlSize, const char* headersText, std::uint32_t headersSize,
                           char* responseBody, std::uint32_t responseBodySize,
                           std::int32_t& httpStatusCode, std::uint32_t& responseBodyLength) {
-  std::string_view urlView;
-  Status status = BoundedText(urlText, urlSize, urlView);
-  if (status != Status::Ok) {
-    return status;
-  }
-  std::string_view headersView;
-  status = BoundedText(headersText, headersSize, headersView);
-  if (status != Status::Ok) {
-    return status;
-  }
+  try {
+    std::string_view urlView;
+    Status status = BoundedText(urlText, urlSize, urlView);
+    if (status != Status::Ok) {
+      return status;
+    }
+    std::string_view headersView;
+    status = BoundedText(headersText, headersSize, headersView);
+    if (status != Status::Ok) {
+      return status;
+    }
 
-  std::vector<HttpHeader> headers;
-  status = ParseHeaderBlock(headersView, headers);
-  if (status != Status::Ok) {
-    return status;
-  }
+    std::vector<HttpHeader> headers;
+    status = ParseHeaderBlock(headersView, headers);
+    if (status != Status::Ok) {
+      return status;
+    }
 
-  RequestOptions options = MakeRequestOptions(0, 0, 0);
-  HttpResponse response;
-  Status result = method == HttpMethod::Get
-                       ? Get(client, std::string(urlView), headers, options, response)
-                       : Delete(client, std::string(urlView), headers, options, response);
-  return FinishResponse(result, response, responseBody, responseBodySize, httpStatusCode,
-                         responseBodyLength);
+    RequestOptions options = MakeRequestOptions(0, 0, 0);
+    HttpResponse response;
+    Status result = method == HttpMethod::Get
+                         ? Get(client, std::string(urlView), headers, options, response)
+                         : Delete(client, std::string(urlView), headers, options, response);
+    return FinishResponse(result, response, responseBody, responseBodySize, httpStatusCode,
+                           responseBodyLength);
+  } catch (...) {
+    return Status::InternalError;
+  }
 }
 
 Status ExecuteBodyVerb(HttpClient& client, HttpMethod method, const char* urlText,
@@ -88,46 +92,50 @@ Status ExecuteBodyVerb(HttpClient& client, HttpMethod method, const char* urlTex
                         const char* bodyText, std::uint32_t bodySize, char* responseBody,
                         std::uint32_t responseBodySize, std::int32_t& httpStatusCode,
                         std::uint32_t& responseBodyLength) {
-  std::string_view urlView;
-  Status status = BoundedText(urlText, urlSize, urlView);
-  if (status != Status::Ok) {
-    return status;
-  }
-  std::string_view headersView;
-  status = BoundedText(headersText, headersSize, headersView);
-  if (status != Status::Ok) {
-    return status;
-  }
-  std::string_view bodyView;
-  status = BoundedText(bodyText, bodySize, bodyView);
-  if (status != Status::Ok) {
-    return status;
-  }
+  try {
+    std::string_view urlView;
+    Status status = BoundedText(urlText, urlSize, urlView);
+    if (status != Status::Ok) {
+      return status;
+    }
+    std::string_view headersView;
+    status = BoundedText(headersText, headersSize, headersView);
+    if (status != Status::Ok) {
+      return status;
+    }
+    std::string_view bodyView;
+    status = BoundedText(bodyText, bodySize, bodyView);
+    if (status != Status::Ok) {
+      return status;
+    }
 
-  std::vector<HttpHeader> headers;
-  status = ParseHeaderBlock(headersView, headers);
-  if (status != Status::Ok) {
-    return status;
-  }
+    std::vector<HttpHeader> headers;
+    status = ParseHeaderBlock(headersView, headers);
+    if (status != Status::Ok) {
+      return status;
+    }
 
-  RequestOptions options = MakeRequestOptions(0, 0, 0);
-  HttpResponse response;
-  std::string url(urlView);
-  std::string body(bodyView);
-  Status result;
-  switch (method) {
-    case HttpMethod::Post:
-      result = Post(client, url, headers, body, options, response);
-      break;
-    case HttpMethod::Put:
-      result = Put(client, url, headers, body, options, response);
-      break;
-    default:
-      result = Patch(client, url, headers, body, options, response);
-      break;
+    RequestOptions options = MakeRequestOptions(0, 0, 0);
+    HttpResponse response;
+    std::string url(urlView);
+    std::string body(bodyView);
+    Status result;
+    switch (method) {
+      case HttpMethod::Post:
+        result = Post(client, url, headers, body, options, response);
+        break;
+      case HttpMethod::Put:
+        result = Put(client, url, headers, body, options, response);
+        break;
+      default:
+        result = Patch(client, url, headers, body, options, response);
+        break;
+    }
+    return FinishResponse(result, response, responseBody, responseBodySize, httpStatusCode,
+                           responseBodyLength);
+  } catch (...) {
+    return Status::InternalError;
   }
-  return FinishResponse(result, response, responseBody, responseBodySize, httpStatusCode,
-                         responseBodyLength);
 }
 
 }  // namespace
@@ -151,35 +159,39 @@ Status ParseMethodText(std::string_view text, HttpMethod& out) {
 }
 
 Status ParseHeaderBlock(std::string_view block, std::vector<HttpHeader>& out) {
-  out.clear();
-  if (block.empty()) {
+  try {
+    out.clear();
+    if (block.empty()) {
+      return Status::Ok;
+    }
+
+    std::size_t start = 0;
+    while (true) {
+      std::size_t newlinePos = block.find('\n', start);
+      std::string_view line = newlinePos == std::string_view::npos ? block.substr(start)
+                                                                     : block.substr(start, newlinePos - start);
+      line = StripTrailingCr(line);
+
+      std::size_t colonPos = line.find(':');
+      if (colonPos == std::string_view::npos) {
+        return Status::MalformedHeaderBlock;
+      }
+      std::string_view name = Trim(line.substr(0, colonPos));
+      std::string_view value = Trim(line.substr(colonPos + 1));
+      if (name.empty() || value.empty()) {
+        return Status::MalformedHeaderBlock;
+      }
+      out.push_back(HttpHeader{std::string(name), std::string(value)});
+
+      if (newlinePos == std::string_view::npos) {
+        break;
+      }
+      start = newlinePos + 1;
+    }
     return Status::Ok;
+  } catch (...) {
+    return Status::InternalError;
   }
-
-  std::size_t start = 0;
-  while (true) {
-    std::size_t newlinePos = block.find('\n', start);
-    std::string_view line = newlinePos == std::string_view::npos ? block.substr(start)
-                                                                   : block.substr(start, newlinePos - start);
-    line = StripTrailingCr(line);
-
-    std::size_t colonPos = line.find(':');
-    if (colonPos == std::string_view::npos) {
-      return Status::MalformedHeaderBlock;
-    }
-    std::string_view name = Trim(line.substr(0, colonPos));
-    std::string_view value = Trim(line.substr(colonPos + 1));
-    if (name.empty() || value.empty()) {
-      return Status::MalformedHeaderBlock;
-    }
-    out.push_back(HttpHeader{std::string(name), std::string(value)});
-
-    if (newlinePos == std::string_view::npos) {
-      break;
-    }
-    start = newlinePos + 1;
-  }
-  return Status::Ok;
 }
 
 Status ExecuteRequestSync(HttpClient& client, const char* methodText, std::uint32_t methodSize,
@@ -189,50 +201,54 @@ Status ExecuteRequestSync(HttpClient& client, const char* methodText, std::uint3
                            std::uint32_t maxResponseBytes, char* responseBody,
                            std::uint32_t responseBodySize, std::int32_t& httpStatusCode,
                            std::uint32_t& responseBodyLength) {
-  std::string_view methodView;
-  Status status = BoundedText(methodText, methodSize, methodView);
-  if (status != Status::Ok) {
-    return status;
-  }
-  std::string_view urlView;
-  status = BoundedText(urlText, urlSize, urlView);
-  if (status != Status::Ok) {
-    return status;
-  }
-  std::string_view headersView;
-  status = BoundedText(headersText, headersSize, headersView);
-  if (status != Status::Ok) {
-    return status;
-  }
-  std::string_view bodyView;
-  status = BoundedText(bodyText, bodySize, bodyView);
-  if (status != Status::Ok) {
-    return status;
-  }
+  try {
+    std::string_view methodView;
+    Status status = BoundedText(methodText, methodSize, methodView);
+    if (status != Status::Ok) {
+      return status;
+    }
+    std::string_view urlView;
+    status = BoundedText(urlText, urlSize, urlView);
+    if (status != Status::Ok) {
+      return status;
+    }
+    std::string_view headersView;
+    status = BoundedText(headersText, headersSize, headersView);
+    if (status != Status::Ok) {
+      return status;
+    }
+    std::string_view bodyView;
+    status = BoundedText(bodyText, bodySize, bodyView);
+    if (status != Status::Ok) {
+      return status;
+    }
 
-  HttpMethod method;
-  status = ParseMethodText(methodView, method);
-  if (status != Status::Ok) {
-    return status;
+    HttpMethod method;
+    status = ParseMethodText(methodView, method);
+    if (status != Status::Ok) {
+      return status;
+    }
+
+    std::vector<HttpHeader> headers;
+    status = ParseHeaderBlock(headersView, headers);
+    if (status != Status::Ok) {
+      return status;
+    }
+
+    HttpRequest request;
+    request.method = method;
+    request.url = std::string(urlView);
+    request.headers = headers;
+    request.body = std::string(bodyView);
+    request.options = MakeRequestOptions(connectTimeoutMs, totalTimeoutMs, maxResponseBytes);
+
+    HttpResponse response;
+    Status result = Request(client, request, response);
+    return FinishResponse(result, response, responseBody, responseBodySize, httpStatusCode,
+                           responseBodyLength);
+  } catch (...) {
+    return Status::InternalError;
   }
-
-  std::vector<HttpHeader> headers;
-  status = ParseHeaderBlock(headersView, headers);
-  if (status != Status::Ok) {
-    return status;
-  }
-
-  HttpRequest request;
-  request.method = method;
-  request.url = std::string(urlView);
-  request.headers = headers;
-  request.body = std::string(bodyView);
-  request.options = MakeRequestOptions(connectTimeoutMs, totalTimeoutMs, maxResponseBytes);
-
-  HttpResponse response;
-  Status result = Request(client, request, response);
-  return FinishResponse(result, response, responseBody, responseBodySize, httpStatusCode,
-                         responseBodyLength);
 }
 
 Status ExecuteGetSync(HttpClient& client, const char* urlText, std::uint32_t urlSize,

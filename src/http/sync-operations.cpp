@@ -14,7 +14,7 @@ Status BuildAndSend(HttpClient& client, HttpMethod method, const std::string& ur
     request.options = options;
     return Request(client, request, response);
   } catch (...) {
-    return Status::NetworkError;
+    return Status::InternalError;
   }
 }
 

@@ -9,6 +9,8 @@
 #include <cstring>
 #include <future>
 #include <mutex>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -16,8 +18,10 @@
 #include <gtest/gtest.h>
 
 #include "core/status.h"
+#include "../test-support/alloc-failure.h"
 #include "../test-support/status-print.h"
 #include "fake-transport.h"
+#include "throwing-transport.h"
 
 namespace {
 
@@ -172,6 +176,19 @@ class CountingWorkerLifetime : public WorkerLifetime {
   std::atomic<int> releaseCount_{0};
   std::atomic<int> startCount_{0};
   std::atomic<int> exitCount_{0};
+};
+
+class ThrowOnceStartWorkerLifetime : public CountingWorkerLifetime {
+ public:
+  bool StartThread(AsyncThreadEntry entry, void* param) override {
+    if (!thrown_.exchange(true)) {
+      throw std::bad_alloc();
+    }
+    return CountingWorkerLifetime::StartThread(entry, param);
+  }
+
+ private:
+  std::atomic<bool> thrown_{false};
 };
 
 class AsyncEngineTest : public ::testing::Test {
@@ -1104,6 +1121,35 @@ TEST_F(AsyncEngineTest,
   countingLifetime.JoinAll();
 }
 
+TEST_F(AsyncEngineTest, ThrowingStartThreadReleasesModuleReferenceAndLeavesSlotReusable) {
+  ThrowOnceStartWorkerLifetime throwingLifetime;
+  AsyncEngine throwEngine(throwingLifetime, DefaultIdSeedSource(), std::chrono::milliseconds(50));
+
+  std::uint32_t requestId = 99;
+  EXPECT_THROW(throwEngine.Dispatch(client, MakeRequest("http://example.invalid/throw"), requestId),
+               std::bad_alloc);
+  EXPECT_EQ(requestId, 0u);
+  EXPECT_EQ(throwingLifetime.AcquireCount(), 1);
+  EXPECT_EQ(throwingLifetime.ReleaseCount(), 1);
+  EXPECT_EQ(throwingLifetime.StartCount(), 0);
+
+  std::int32_t state = -1;
+  EXPECT_EQ(throwEngine.Poll(0, state), Status::UnknownRequestId);
+
+  // The slot was freed: the next dispatch succeeds and completes normally.
+  transport.SetResult(Status::Ok, HttpResponse{});
+  ASSERT_EQ(throwEngine.Dispatch(client, MakeRequest("http://example.invalid/after-throw"), requestId),
+            Status::Ok);
+  EXPECT_NE(requestId, 0u);
+  ASSERT_EQ(throwEngine.Await(requestId, 5000), Status::Ok);
+  EXPECT_EQ(throwEngine.Discard(requestId), Status::Ok);
+
+  std::uint32_t stillRunning = 999;
+  EXPECT_EQ(throwEngine.DiscardAll(stillRunning), Status::Ok);
+  throwingLifetime.JoinAll();
+  EXPECT_EQ(throwingLifetime.AcquireCount(), 2);
+}
+
 // ---------------------------------------------------------------------------
 // A burst of dispatches against a cold engine starts exactly as many workers
 // as there are concurrently-blocked requests, up to kAsyncRequestSlotCount,
@@ -1168,4 +1214,169 @@ TEST(ShouldCancelTransferTest, ReflectsFlagsCurrentValue) {
 
   flag.store(false);
   EXPECT_FALSE(ShouldCancelTransfer(&flag));
+}
+
+// ---------------------------------------------------------------------------
+// Exceptions in the worker's transfer and in Dispatch.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+struct ReadBack {
+  Status readStatus = Status::Ok;
+  std::int32_t requestStatus = -777;
+  std::int32_t httpStatusCode = -777;
+  std::uint32_t responseBodyLength = 0xDEADBEEFu;
+};
+
+ReadBack ReadRequest(AsyncEngine& engine, std::uint32_t requestId) {
+  ReadBack out;
+  char buffer[64];
+  out.readStatus = engine.Read(requestId, buffer, sizeof(buffer), out.requestStatus,
+                                out.httpStatusCode, out.responseBodyLength);
+  return out;
+}
+
+}  // namespace
+
+TEST_F(AsyncEngineTest, WorkerTransferThrowingStdExceptionCompletesWithInternalError) {
+  ThrowingTransport throwing([](HttpResponse&) { throw std::runtime_error("boom"); });
+  HttpClient throwingClient(throwing);
+  std::uint32_t requestId = 0;
+
+  ASSERT_EQ(engine.Dispatch(throwingClient, MakeRequest("http://example.invalid/x"), requestId),
+            Status::Ok);
+  AwaitOrDie(requestId);
+
+  const ReadBack result = ReadRequest(engine, requestId);
+  EXPECT_EQ(result.readStatus, Status::Ok);
+  EXPECT_EQ(result.requestStatus, static_cast<std::int32_t>(Status::InternalError));
+  EXPECT_EQ(result.httpStatusCode, 0);
+  EXPECT_EQ(result.responseBodyLength, 0u);
+}
+
+TEST_F(AsyncEngineTest, WorkerTransferThrowingBadAllocDiscardsPartialResponse) {
+  ThrowingTransport throwing([](HttpResponse& response) {
+    response.statusCode = 200;
+    response.body = "partial-body-that-must-not-be-reported";
+    throw std::bad_alloc();
+  });
+  HttpClient throwingClient(throwing);
+  std::uint32_t requestId = 0;
+
+  ASSERT_EQ(engine.Dispatch(throwingClient, MakeRequest("http://example.invalid/y"), requestId),
+            Status::Ok);
+  AwaitOrDie(requestId);
+
+  const ReadBack result = ReadRequest(engine, requestId);
+  EXPECT_EQ(result.readStatus, Status::Ok);
+  EXPECT_EQ(result.requestStatus, static_cast<std::int32_t>(Status::InternalError));
+  EXPECT_EQ(result.httpStatusCode, 0);
+  EXPECT_EQ(result.responseBodyLength, 0u);
+}
+
+TEST_F(AsyncEngineTest, WorkerTransferThrowingNonStdTypeCompletesWithInternalError) {
+  ThrowingTransport throwing([](HttpResponse&) { throw 42; });
+  HttpClient throwingClient(throwing);
+  std::uint32_t requestId = 0;
+
+  ASSERT_EQ(engine.Dispatch(throwingClient, MakeRequest("http://example.invalid/z"), requestId),
+            Status::Ok);
+  AwaitOrDie(requestId);
+
+  EXPECT_EQ(ReadRequest(engine, requestId).requestStatus,
+            static_cast<std::int32_t>(Status::InternalError));
+}
+
+TEST_F(AsyncEngineTest, EngineKeepsServingRequestsAfterWorkerTransferThrew) {
+  ThrowingTransport throwing([](HttpResponse&) { throw std::runtime_error("boom"); });
+  HttpClient throwingClient(throwing);
+  std::uint32_t failedId = 0;
+  ASSERT_EQ(engine.Dispatch(throwingClient, MakeRequest("http://example.invalid/a"), failedId),
+            Status::Ok);
+  AwaitOrDie(failedId);
+  ASSERT_EQ(engine.Discard(failedId), Status::Ok);
+
+  HttpResponse scripted;
+  scripted.statusCode = 204;
+  transport.SetResult(Status::Ok, scripted);
+  const std::uint32_t okId = DispatchOrDie("http://example.invalid/b");
+  AwaitOrDie(okId);
+
+  const ReadBack result = ReadRequest(engine, okId);
+  EXPECT_EQ(result.requestStatus, 0);
+  EXPECT_EQ(result.httpStatusCode, 204);
+}
+
+TEST_F(AsyncEngineTest, DispatchAllocationFailureThrowsLeavesSlotFreeAndIdZero) {
+  HttpRequest request = MakeRequest("http://example.invalid/" + std::string(64, 'p'));
+  std::uint32_t requestId = 0xDEADBEEFu;
+  bool threw = false;
+  {
+    FailAllocations failAllocations;
+    try {
+      engine.Dispatch(client, request, requestId);
+    } catch (const std::bad_alloc&) {
+      threw = true;
+    }
+  }
+
+  EXPECT_TRUE(threw);
+  EXPECT_EQ(requestId, 0u);
+  EXPECT_EQ(transport.CallCount(), 0);
+
+  std::vector<std::string> urls;
+  std::vector<std::uint32_t> ids;
+  for (std::size_t i = 0; i < kAsyncRequestSlotCount; ++i) {
+    urls.push_back("http://example.invalid/slot" + std::to_string(i));
+    ExpectGateTracked(urls.back());
+    ids.push_back(DispatchOrDie(urls.back()));
+    EXPECT_NE(ids.back(), 0u);
+  }
+  std::uint32_t overflowId = 0;
+  EXPECT_EQ(engine.Dispatch(client, MakeRequest("http://example.invalid/overflow"), overflowId),
+            Status::NoFreeRequestSlot);
+  for (const auto& url : urls) {
+    transport.Release(url, Status::Ok, HttpResponse{});
+  }
+  for (const std::uint32_t id : ids) {
+    AwaitOrDie(id);
+    EXPECT_EQ(engine.Discard(id), Status::Ok);
+  }
+}
+
+TEST(AsyncEngineWorkerStart, ContextAllocationFailureTakesNoModuleReference) {
+  FakeTransport transport;
+  HttpClient client(transport);
+  CountingWorkerLifetime countingLifetime;
+  AsyncEngine countingEngine(countingLifetime, DefaultIdSeedSource(),
+                              std::chrono::milliseconds(50));
+  HttpRequest request;
+  request.url = "http://a/";
+  std::uint32_t requestId = 0xDEADBEEFu;
+  bool threw = false;
+  {
+    FailAllocations failAllocations;
+    try {
+      countingEngine.Dispatch(client, request, requestId);
+    } catch (const std::bad_alloc&) {
+      threw = true;
+    }
+  }
+
+  EXPECT_TRUE(threw);
+  EXPECT_EQ(requestId, 0u);
+  EXPECT_EQ(countingLifetime.AcquireCount(), countingLifetime.ReleaseCount());
+  EXPECT_EQ(countingLifetime.StartCount(), 0);
+
+  HttpResponse scripted;
+  scripted.statusCode = 200;
+  transport.SetResult(Status::Ok, scripted);
+  std::uint32_t okId = 0;
+  ASSERT_EQ(countingEngine.Dispatch(client, request, okId), Status::Ok);
+  ASSERT_EQ(countingEngine.Await(okId, 5000), Status::Ok);
+  EXPECT_EQ(countingEngine.Discard(okId), Status::Ok);
+  EXPECT_EQ(countingLifetime.AcquireCount(), 1);
+
+  countingLifetime.JoinAll();
 }

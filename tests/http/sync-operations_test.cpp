@@ -3,14 +3,18 @@
 
 #include "http/sync-operations.h"
 
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "core/status.h"
+#include "../test-support/alloc-failure.h"
 #include "../test-support/status-print.h"
 #include "fake-transport.h"
+#include "throwing-transport.h"
 
 namespace {
 
@@ -439,4 +443,72 @@ TEST(Get, EmptyResponseBodyWithNoHeadersPassesThrough) {
   ASSERT_EQ(Get(client, "http://example.invalid/", {}, RequestOptions{}, response), Status::Ok);
   EXPECT_TRUE(response.body.empty());
   EXPECT_TRUE(response.headers.empty());
+}
+
+// ---------------------------------------------------------------------------
+// An exception inside a verb helper is InternalError, never NetworkError.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+template <typename Thrower>
+void ExpectEveryVerbInternalError(Thrower thrower) {
+  ThrowingTransport transport(thrower);
+  HttpClient client(transport);
+  const std::string url = "http://example.invalid/";
+  const std::string body = "payload";
+  const RequestOptions options;
+  HttpResponse response;
+
+  EXPECT_EQ(Get(client, url, kSampleHeaders, options, response), Status::InternalError);
+  EXPECT_EQ(Delete(client, url, kSampleHeaders, options, response), Status::InternalError);
+  EXPECT_EQ(Post(client, url, kSampleHeaders, body, options, response), Status::InternalError);
+  EXPECT_EQ(Put(client, url, kSampleHeaders, body, options, response), Status::InternalError);
+  EXPECT_EQ(Patch(client, url, kSampleHeaders, body, options, response), Status::InternalError);
+  EXPECT_EQ(transport.CallCount(), 5);
+}
+
+}  // namespace
+
+TEST(BuildAndSendExceptions, BadAllocFromTransportIsInternalError) {
+  ExpectEveryVerbInternalError([](HttpResponse&) { throw std::bad_alloc(); });
+}
+
+TEST(BuildAndSendExceptions, StdExceptionFromTransportIsInternalError) {
+  ExpectEveryVerbInternalError([](HttpResponse&) { throw std::runtime_error("boom"); });
+}
+
+TEST(BuildAndSendExceptions, ExceptionIsNotNetworkError) {
+  ThrowingTransport transport([](HttpResponse&) { throw std::runtime_error("boom"); });
+  HttpClient client(transport);
+  HttpResponse response;
+
+  EXPECT_NE(Get(client, "http://example.invalid/", {}, RequestOptions{}, response),
+            Status::NetworkError);
+}
+
+TEST(BuildAndSendExceptions, AllocationFailureWhileBuildingRequestIsInternalError) {
+  FakeTransport transport;
+  HttpClient client(transport);
+  const std::string url = "http://example.invalid/" + std::string(64, 'p');
+  const RequestOptions options;
+  HttpResponse response;
+  Status status;
+  {
+    FailAllocations failAllocations;
+    status = Get(client, url, kSampleHeaders, options, response);
+  }
+
+  EXPECT_EQ(status, Status::InternalError);
+  EXPECT_EQ(transport.CallCount(), 0);
+}
+
+TEST(BuildAndSendExceptions, TransportReportedNetworkErrorStaysNetworkError) {
+  FakeTransport transport;
+  transport.SetResult(Status::NetworkError, HttpResponse{});
+  HttpClient client(transport);
+  HttpResponse response;
+
+  EXPECT_EQ(Get(client, "http://example.invalid/", {}, RequestOptions{}, response),
+            Status::NetworkError);
 }

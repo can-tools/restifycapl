@@ -9,6 +9,8 @@
 #include <chrono>
 #include <cstdint>
 #include <mutex>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -16,8 +18,10 @@
 #include <gtest/gtest.h>
 
 #include "core/status.h"
+#include "../test-support/alloc-failure.h"
 #include "../test-support/status-print.h"
 #include "fake-transport.h"
+#include "throwing-transport.h"
 #include "http/async-operations.h"
 
 namespace {
@@ -969,4 +973,170 @@ TEST_F(AsyncTextApiTest, DiscardAllAsyncResponsesReportsStillRunningForInFlightR
   // the worker to actually unwind out of the gated Perform call.
   std::int32_t state = kStatusSentinel;
   EXPECT_EQ(PollAsyncResponse(engine, runningId, state), Status::UnknownRequestId);
+}
+
+// ---------------------------------------------------------------------------
+// Exceptions never leave the text API: every failure inside is InternalError.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+struct DispatchResults {
+  Status get;
+  Status del;
+  Status post;
+  Status put;
+  Status patch;
+  Status request;
+  std::uint32_t ids[6];
+};
+
+DispatchResults DispatchEveryAsyncFunction(HttpClient& client, AsyncEngine& engine,
+                                            const TextParam& url, const TextParam& headers) {
+  const TextParam body("payload");
+  const TextParam method("POST");
+  DispatchResults r;
+  for (std::uint32_t& id : r.ids) {
+    id = kIdSentinel;
+  }
+  r.get = DispatchGetAsync(client, engine, url.Data(), url.Size(), headers.Data(), headers.Size(),
+                            r.ids[0]);
+  r.del = DispatchDeleteAsync(client, engine, url.Data(), url.Size(), headers.Data(),
+                               headers.Size(), r.ids[1]);
+  r.post = DispatchPostAsync(client, engine, url.Data(), url.Size(), headers.Data(),
+                              headers.Size(), body.Data(), body.Size(), r.ids[2]);
+  r.put = DispatchPutAsync(client, engine, url.Data(), url.Size(), headers.Data(), headers.Size(),
+                            body.Data(), body.Size(), r.ids[3]);
+  r.patch = DispatchPatchAsync(client, engine, url.Data(), url.Size(), headers.Data(),
+                                headers.Size(), body.Data(), body.Size(), r.ids[4]);
+  r.request = DispatchRequestAsync(client, engine, method.Data(), method.Size(), url.Data(),
+                                    url.Size(), headers.Data(), headers.Size(), body.Data(),
+                                    body.Size(), 0, 0, 0, r.ids[5]);
+  return r;
+}
+
+void ExpectAllInternalErrorWithZeroIds(const DispatchResults& r) {
+  EXPECT_EQ(r.get, Status::InternalError);
+  EXPECT_EQ(r.del, Status::InternalError);
+  EXPECT_EQ(r.post, Status::InternalError);
+  EXPECT_EQ(r.put, Status::InternalError);
+  EXPECT_EQ(r.patch, Status::InternalError);
+  EXPECT_EQ(r.request, Status::InternalError);
+  for (const std::uint32_t id : r.ids) {
+    EXPECT_EQ(id, 0u);
+  }
+}
+
+}  // namespace
+
+TEST_F(AsyncTextApiTest, DispatchFunctionsReportInternalErrorWhenWorkerStartAllocationFails) {
+  const TextParam url("http://a/");
+  const TextParam headers("");
+  DispatchResults results;
+  int failedAllocations = 0;
+  {
+    FailAllocations failAllocations;
+    results = DispatchEveryAsyncFunction(client, engine, url, headers);
+    failedAllocations = g_failedAllocations;
+  }
+
+  ExpectAllInternalErrorWithZeroIds(results);
+  EXPECT_GT(failedAllocations, 0);
+  EXPECT_EQ(transport.CallCount(), 0);
+}
+
+TEST_F(AsyncTextApiTest, DispatchFunctionsReportInternalErrorWhenParsingAllocationFails) {
+  const TextParam url("http://example.invalid/" + std::string(64, 'p'));
+  const TextParam headers("X-Long-Header-Name: a-long-header-value-of-some-length");
+  DispatchResults results;
+  {
+    FailAllocations failAllocations;
+    results = DispatchEveryAsyncFunction(client, engine, url, headers);
+  }
+
+  ExpectAllInternalErrorWithZeroIds(results);
+  EXPECT_EQ(transport.CallCount(), 0);
+}
+
+TEST_F(AsyncTextApiTest, DispatchWorksAfterInternalErrorAndAllEightSlotsAreUsable) {
+  const TextParam failUrl("http://a/");
+  const TextParam failHeaders("");
+  DispatchResults failed;
+  {
+    FailAllocations failAllocations;
+    failed = DispatchEveryAsyncFunction(client, engine, failUrl, failHeaders);
+  }
+  ExpectAllInternalErrorWithZeroIds(failed);
+
+  std::vector<std::string> urls;
+  std::vector<std::uint32_t> ids;
+  for (std::size_t i = 0; i < kAsyncRequestSlotCount; ++i) {
+    urls.push_back("http://example.invalid/slot" + std::to_string(i));
+    ExpectGateTracked(urls.back());
+    const TextParam url(urls.back());
+    const TextParam headers("");
+    std::uint32_t requestId = kIdSentinel;
+    ASSERT_EQ(DispatchGetAsync(client, engine, url.Data(), url.Size(), headers.Data(),
+                                headers.Size(), requestId),
+              Status::Ok);
+    EXPECT_NE(requestId, 0u);
+    ids.push_back(requestId);
+  }
+  for (const auto& url : urls) {
+    ASSERT_TRUE(transport.WaitForGateEntered(url));
+  }
+  for (std::size_t i = 0; i < urls.size(); ++i) {
+    transport.Release(urls[i], Status::Ok, HttpResponse{});
+    AwaitOrDie(ids[i]);
+    EXPECT_EQ(DiscardAsyncResponse(engine, ids[i]), Status::Ok);
+  }
+}
+
+TEST_F(AsyncTextApiTest, TransportThrowingBadAllocReadsBackInternalError) {
+  ThrowingTransport throwing([](HttpResponse&) { throw std::bad_alloc(); });
+  HttpClient throwingClient(throwing);
+  const TextParam url("http://example.invalid/");
+  const TextParam headers("");
+  std::uint32_t requestId = kIdSentinel;
+
+  ASSERT_EQ(DispatchGetAsync(throwingClient, engine, url.Data(), url.Size(), headers.Data(),
+                              headers.Size(), requestId),
+            Status::Ok);
+  AwaitOrDie(requestId);
+
+  std::array<char, 16> responseBody{};
+  std::int32_t requestStatus = kStatusSentinel;
+  std::int32_t httpStatusCode = kStatusSentinel;
+  std::uint32_t responseBodyLength = kLengthSentinel;
+  EXPECT_EQ(ReadAsyncResponse(engine, requestId, responseBody.data(),
+                               static_cast<std::uint32_t>(responseBody.size()), requestStatus,
+                               httpStatusCode, responseBodyLength),
+            Status::Ok);
+  EXPECT_EQ(requestStatus, static_cast<std::int32_t>(Status::InternalError));
+  EXPECT_EQ(httpStatusCode, 0);
+  EXPECT_EQ(responseBodyLength, 0u);
+}
+
+TEST_F(AsyncTextApiTest, TransportThrowingStdExceptionReadsBackInternalErrorNotNetworkError) {
+  ThrowingTransport throwing([](HttpResponse&) { throw std::runtime_error("boom"); });
+  HttpClient throwingClient(throwing);
+  const TextParam url("http://example.invalid/");
+  const TextParam headers("");
+  std::uint32_t requestId = kIdSentinel;
+
+  ASSERT_EQ(DispatchGetAsync(throwingClient, engine, url.Data(), url.Size(), headers.Data(),
+                              headers.Size(), requestId),
+            Status::Ok);
+  AwaitOrDie(requestId);
+
+  std::array<char, 16> responseBody{};
+  std::int32_t requestStatus = kStatusSentinel;
+  std::int32_t httpStatusCode = kStatusSentinel;
+  std::uint32_t responseBodyLength = kLengthSentinel;
+  EXPECT_EQ(ReadAsyncResponse(engine, requestId, responseBody.data(),
+                               static_cast<std::uint32_t>(responseBody.size()), requestStatus,
+                               httpStatusCode, responseBodyLength),
+            Status::Ok);
+  EXPECT_EQ(requestStatus, static_cast<std::int32_t>(Status::InternalError));
+  EXPECT_NE(requestStatus, static_cast<std::int32_t>(Status::NetworkError));
 }

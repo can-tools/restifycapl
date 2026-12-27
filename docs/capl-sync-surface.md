@@ -69,7 +69,7 @@ disagree):
 `ParseHeaderBlock` (`src/http/sync-text-api.h`) implements this exactly;
 `http-client.cpp` is unmodified by any of it.
 
-## Status codes `-4`, `-5`, `-6`
+## Status codes `-4`, `-5`, `-6` and `-35`
 
 Full enum-wide rationale: `docs/status-codes.md`. Which of the six exports
 can produce each:
@@ -79,6 +79,7 @@ can produce each:
 | `MalformedHeaderBlock` (`-4`) | All six | The header-block parameter violates the grammar above. |
 | `UnknownHttpMethod` (`-5`) | `restifyRequestSync` only | The method text does not case-insensitively match one of the six `HttpMethod` names (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`). The five verb-specific rows fix their method in C++ and never parse method text at all. |
 | `UnterminatedInputText` (`-6`) | All six | Any input `char[]` parameter has no NUL terminator within the caller-stated size. |
+| `InternalError` (`-35`) | All six | An unexpected failure inside the DLL (for example, memory runs out). No exception crosses into CANoe. |
 
 `InvalidArgument` (`-1`) keeps its pre-existing meaning (caller-side
 programming error): a null pointer or zero-size input parameter, or a
@@ -100,9 +101,12 @@ copied into the caller's buffer, so a subsequent `CopyToBuffer` failure
   returned, but `httpStatusCode` and `responseBodyLength` (the exact size
   needed) are already written -- the caller can size a bigger buffer and
   retry without losing the HTTP status.
-- A DNS failure or other transport-level error (`-18..-23`) -> that code is
-  returned, `httpStatusCode` is `0` (no response was ever received), and
-  `responseBodyLength` is `0`.
+- A DNS failure or other transport-level error (`-18..-23`; `-18` means a
+  network failure only) -> that code is returned, `httpStatusCode` is `0`
+  (no response was ever received), and `responseBodyLength` is `0`.
+- An unexpected failure inside the DLL -> `InternalError` (`-35`). Whether
+  `httpStatusCode` and `responseBodyLength` were written depends on how far the
+  call got, so read them only on a status that documents them.
 - A pre-transport rejection (empty URL, or a body on a method that forbids
   one) -> `InvalidArgument`, and neither out-parameter is touched.
 
