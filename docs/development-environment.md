@@ -2,13 +2,12 @@
 
 This document holds the detailed engineering rationale behind
 `scripts/setup-dev-env.ps1`: non-obvious design decisions, what was tried
-and rejected, and why. The script itself only carries short pointers back
-to the sections below — keep this page as the single place the full story
-lives, so the two never drift out of sync.
+and rejected, and why. Keep this page as the single place the full story
+lives, so the script's comments stay short and the two never drift out of sync.
 
 `setup-dev-env.ps1` provisions the environment only (MSVC Build Tools,
 `make`, vcpkg-built libcurl for both architectures, the pinned
-`json.hpp`). It never compiles project sources and must never grow into a
+`json.hpp`, the lint tools and OpenCppCoverage). It never compiles project sources and must never grow into a
 second build system — `make` owns the build, this script only makes sure
 `make`'s dependencies are present.
 
@@ -45,6 +44,7 @@ The script is idempotent — safe to re-run. Switches for partial/repeat runs:
 | `-SkipVcpkg` | Skip vcpkg bootstrap / curl install / `.lib` copy |
 | `-SkipJson` | Skip the `json.hpp` download/verify step |
 | `-SkipLintTools` | Skip installing actionlint and shellcheck |
+| `-SkipCoverageTool` | Skip detecting/installing OpenCppCoverage |
 | `-VcpkgRoot <path>` | Use an explicit vcpkg checkout instead of the default (`$env:VCPKG_ROOT`, or `%LOCALAPPDATA%\vcpkg`) |
 | `-Force` | Re-download `json.hpp` even if a verified copy is already present |
 
@@ -164,8 +164,7 @@ exit code.
 ## `make` installer preference order
 
 When `make` is not already on `PATH`, the script tries installers in
-this order, a judgment call rather than something mandated by the
-project plan:
+this order:
 
 1. **Scoop** — per-user installs, never needs elevation.
 2. **an existing MSYS2 install** (via `pacman`) — common on dev machines
@@ -508,6 +507,56 @@ actionlint -color
 To remove: delete the folder and remove its entry from the user `PATH`
 (Settings, "Edit environment variables for your account").
 
+## Coverage tool (OpenCppCoverage)
+
+`make coverage` measures line coverage of `src/` with OpenCppCoverage, an
+external tool that is never linked into anything.
+
+- Installation: the script installs version 0.9.9.0 with
+  `winget install -e --id OpenCppCoverage.OpenCppCoverage --version 0.9.9.0`
+  (package and source agreements accepted on the command line). The installer
+  puts it in `C:\Program Files\OpenCppCoverage` and asks for elevation, so
+  expect a UAC prompt. The script detects an existing install at that path
+  first and does nothing then; `-SkipCoverageTool` skips the step. If winget
+  is missing, or the install does not produce the executable, the result is a
+  WARN with the manual command.
+- Removal: Settings, Apps, "Installed apps", or
+  `winget uninstall --id OpenCppCoverage.OpenCppCoverage`.
+- Usage: `make coverage` (x64) or `make coverage ARCH=x86`. The test
+  executable is built with `/Zi` and `/DEBUG` in `build/coverage/<arch>/`
+  through the same rule as `make test`, then run under the tool with `src/`
+  as the only measured source (`tests/` and `include/vendor/` are excluded).
+  The exit code is non-zero when a test fails.
+- Location override: when the tool is installed somewhere else, run
+  `make coverage OPENCPPCOVERAGE="D:/tools/OpenCppCoverage/OpenCppCoverage.exe"`.
+  If the executable is missing, the target stops with a message that points
+  to the setup script.
+- Reports: `build/coverage/<arch>/report/index.html` (HTML) and
+  `build/coverage/<arch>/report/cobertura.xml` (Cobertura). Line coverage
+  only; branch coverage is not measured.
+- Local only: no CI job runs it. `make clean` removes the reports with the
+  rest of `build/`.
+- Bitness: the 64-bit tool also measures the 32-bit test executable, so one
+  installation covers both `ARCH` values.
+
+## `make clean` and provisioning output
+
+`make clean` removes `build/` only, which holds all build output and
+intermediate files, including `build/coverage/`. Provisioning output is kept:
+`vcpkg_installed-x86/`, `vcpkg_installed-x64/`, `lib/`,
+`include/vendor/curl/` and `include/vendor/gtest/`. Re-running the setup
+script rebuilds those; `make clean` never needs it.
+
+## Test link: `/SUBSYSTEM:CONSOLE`
+
+The test executable's link line names `/SUBSYSTEM:CONSOLE` explicitly, unlike
+the product DLL link. `link.exe` infers the subsystem only from `main` or
+`WinMain` in `.obj` files given directly on the command line, never from
+symbols pulled in transitively from a `.lib`. Here `main()` comes solely from
+`gtest_main.lib`, so without the flag the linker cannot infer a subsystem and
+fails with `LNK1561` ("entry point must be defined"). This was confirmed by
+reproducing the failure and the fix with a real `link.exe` invocation.
+
 ## Line endings
 
 `.gitattributes` sets `* text=auto eol=crlf`: the repository index stores
@@ -530,6 +579,5 @@ do not convert files with `sed -i` or any other automated rewrite.
 
 The script installs software and touches global machine state (VS Build
 Tools, `make`, PowerShell 7, vcpkg packages, the eight `RESTIFY_MSVC_*`
-user environment variables, and one user `PATH` entry for the lint tools).
-Per the project plan it must be approved before its first run on a given
-machine.
+user environment variables, one user `PATH` entry for the lint tools, and
+OpenCppCoverage under `C:\Program Files`).

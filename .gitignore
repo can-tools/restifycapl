@@ -1,53 +1,16 @@
-# Prerequisites
+# MSVC build intermediates and output
 *.d
-
-# Compiled Object files
-*.slo
-*.lo
-*.o
 *.obj
-
-# Precompiled Headers
-*.gch
 *.pch
-
-# Linker files
 *.ilk
-
-# Debugger Files
 *.pdb
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
+*.exe
 *.dll
-*.so.*
 
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
+# Never committed: each environment provisions its own libs from vcpkg.json.
 *.lib
-# *.lib is ignored ON PURPOSE. Compiled dependency binaries are never
-# committed and never shared between environments: each environment
-# (developer machine, CI runner) provisions its own from the source-level
-# pin in vcpkg.json, built by that environment's own toolchain. Committing
-# a .lib would mean CI links against a binary produced on someone's laptop.
-# include/vendor/ splits two ways: hand-vendored, pinned source
-# (json.hpp, capl-dll-sdk/) is committed; source that vcpkg provisions
-# (gtest/, curl/) is ignored below, same as the .lib files it builds.
 
-# Provisioned dependency trees -- populated by vcpkg via
-# scripts/setup-dev-env.ps1 (local) or the CI provisioning step. NOTHING
-# under lib/ is tracked: the .lib files are per-environment build output,
-# and lib/README is per-environment GENERATED output, rewritten in full by
-# the "lib skeleton + README" step of setup-dev-env.ps1 on every run. It is
-# local reference output, not a repo document -- do not re-add it to git.
+# Provisioned by vcpkg through scripts/setup-dev-env.ps1 or the CI provisioning step; lib/README is generated.
 lib/x86/
 lib/x64/
 lib/gtest/
@@ -55,24 +18,7 @@ lib/README
 include/vendor/gtest/
 include/vendor/curl/
 
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
 build/
-Build/
-
-# CMake generated files
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-# Makefile -- commented out deliberately: this project has ONE hand-written
-# Makefile that is committed and tracked, not a CMake-generated one. Do not
-# uncomment this line; doing so would untrack the real Makefile.
-install_manifest.txt
-compile_commands.json
 
 # Temporary files
 *.tmp
@@ -80,27 +26,15 @@ compile_commands.json
 *.bak
 *.swp
 
-# vcpkg -- each architecture's manifest-mode install gets its own install
-# root (vcpkg_installed-x86/, vcpkg_installed-x64/) rather than sharing one
-# vcpkg_installed/, because a shared root causes one triplet's install to
-# delete the other's (see docs/development-environment.md#manifest-mode-triplet-installs-need-separate-install-roots).
-# The wildcard also still catches a lone vcpkg_installed/ from a manual,
-# unscripted `vcpkg install` run.
+# One install root per architecture, so one triplet's install cannot delete the other's; the wildcard also catches a lone vcpkg_installed/.
 vcpkg_installed*/
 
-# debug information files
-*.dwo
-
-# test output & cache
-Testing/
-.cache/
-
-#local documentation
+# Local documentation
 docs/.locals/
 
-# Handoff - local calude sesson dump file
+# Handoff - local Claude session dump file
 HANDOFF.md
-# Slidev presentation (presentation/README.md): installed packages and the
-# built site are never committed; Pages deploys from a CI build.
+
+# Slidev presentation: installed packages and the built site are never committed.
 presentation/node_modules/
 presentation/dist/

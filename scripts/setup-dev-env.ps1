@@ -14,7 +14,7 @@
     Idempotent and safe to re-run: every step probes for existing state
     before attempting to change anything, and a failure in one step never
     aborts the rest -- every step always runs, and a pass/fail summary is
-    printed at the end (mirrors 04-FLOW section 6.9).
+    printed at the end.
 
     Steps performed, in order:
       1. Probe for an existing MSVC toolchain via vswhere.exe.
@@ -35,7 +35,7 @@
           is the vcvarsall PATH minus the current process PATH, so from an
           MSVC shell it fails verification. The Makefile uses the set
           matching ARCH when defined. Open a new window (and restart VS Code) to see
-          them; see docs/development-environment.md#per-architecture-msvc-environment-variables
+          them; see the project documentation.
       4. Detect `make`; install it (MSYS2 / Chocolatey / Scoop) if absent.
       4b. Detect PowerShell 7 (`pwsh`), needed by scripts/list-export-table.ps1;
           install it via winget or Chocolatey if absent. If neither works, a
@@ -49,7 +49,7 @@
          (default curl features pull in SChannel automatically on
          Windows) -- for both x86-windows-static and x64-windows-static
          triplets. Manifest mode installs everything vcpkg.json lists in
-         one command; there is no per-package argument any more.
+         one command; there is no per-package argument.
       6. Copy the resulting curl/zlib .lib files into lib/x86/ and
          lib/x64/, and the curl headers into include/vendor/curl/.
       7. Copy the resulting GoogleTest .lib files (installed by the same
@@ -70,15 +70,18 @@
           repo root lints the workflows with the same shellcheck-backed checks
           as CI. No administrator rights. The actionlint pin must equal
           ACTIONLINT_VERSION in .github/workflows/ci.yml, otherwise this step
-          FAILs. Rationale: docs/development-environment.md#workflow-lint-tools-actionlint-and-shellcheck
+          FAILs.
+      12. Detect OpenCppCoverage (the line-coverage tool behind `make
+          coverage`); install version 0.9.9.0 through winget if absent. The
+          installer asks for elevation (a UAC prompt). If winget is missing
+          or the install fails, a WARN with the manual command is printed.
 
 .NOTES
     Human approval gate: this script installs software and touches global
     machine state (VS Build Tools, make, vcpkg packages, the eight
     RESTIFY_MSVC_* user environment variables, and one entry on the USER PATH
-    for the actionlint/shellcheck folder; remove them as described
-    in docs/development-environment.md). Per the project
-    plan it must be approved before its first run.
+    for the actionlint/shellcheck folder, and OpenCppCoverage under
+    C:\Program Files; remove them as described in the project documentation).
 
 .PARAMETER SkipVsBuildTools
     Skip probing/installing MSVC Build Tools (step 1-2). Useful if the
@@ -92,20 +95,22 @@
     Skip vcpkg bootstrap / manifest install / lib copy (steps 5-6).
 
 .PARAMETER SkipGTest
-    Skip copying GoogleTest's lib+header output (step 7). Note this is
-    narrower than it was under classic mode: manifest mode installs curl
-    and gtest together in one `vcpkg install --triplet=<T>` command (see
-    vcpkg.json), so -SkipGTest cannot prevent gtest from being *built* by
-    vcpkg when curl is being installed -- it only skips copying gtest's
+    Skip copying GoogleTest's lib+header output (step 7). Manifest mode
+    installs curl and gtest together in one `vcpkg install --triplet=<T>`
+    command (see vcpkg.json), so -SkipGTest cannot prevent vcpkg from
+    building gtest when curl is installed -- it only skips copying gtest's
     output into lib/gtest/<arch>/ and include/vendor/gtest/. Independent of
     -SkipVcpkg so a curl-only refresh can still skip the gtest copy step,
     or vice versa.
 
 .PARAMETER SkipJson
-    Skip the json.hpp download/verify step (step 7).
+    Skip the json.hpp download/verify step (step 8).
 
 .PARAMETER SkipLintTools
     Skip installing actionlint and shellcheck (step 11).
+
+.PARAMETER SkipCoverageTool
+    Skip detecting/installing OpenCppCoverage (step 12).
 
 .PARAMETER VcpkgRoot
     Explicit path to an existing or desired vcpkg checkout. Defaults to
@@ -125,6 +130,7 @@ param(
     [switch]$SkipGTest,
     [switch]$SkipJson,
     [switch]$SkipLintTools,
+    [switch]$SkipCoverageTool,
     [string]$VcpkgRoot,
     [switch]$Force
 )
@@ -147,10 +153,8 @@ $GtestVendorDir = Join-Path $VendorDir 'gtest'
 $CurlVendorDir  = Join-Path $VendorDir 'curl'
 $JsonHppDst   = Join-Path $VendorDir 'json.hpp'
 
-# nlohmann/json v3.11.3 amalgamated single header, pinned per
-# msvc-build-conventions. Hash independently re-verified from two official
-# sources, not taken from a third-party listing.
-# Rationale: see docs/development-environment.md#jsonhpp-sha-256-verification
+# nlohmann/json v3.11.3 amalgamated single header. Hash independently
+# re-verified from two official sources, not taken from a third-party listing.
 $JsonHppVersion = '3.11.3'
 $JsonHppUrl     = 'https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp'
 $JsonHppSha256  = '9BEA4C8066EF4A1C206B2BE5A36302F8926F7FDC6087AF5D20B417D0CF103EA6'
@@ -159,7 +163,6 @@ $JsonHppSha256  = '9BEA4C8066EF4A1C206B2BE5A36302F8926F7FDC6087AF5D20B417D0CF103
 # ACTIONLINT_VERSION in .github/workflows/ci.yml (checked by the lint tools
 # step); SHA-256 values come from the release's own checksums file
 # (actionlint) and the asset digest GitHub publishes (shellcheck).
-# Rationale: see docs/development-environment.md#workflow-lint-tools-actionlint-and-shellcheck
 $LintToolsBinDir   = Join-Path $env:LOCALAPPDATA 'restifycapl\tools\bin'
 $ActionlintVersion = '1.7.12'
 $ActionlintUrl     = "https://github.com/rhysd/actionlint/releases/download/v$ActionlintVersion/actionlint_${ActionlintVersion}_windows_amd64.zip"
@@ -167,6 +170,12 @@ $ActionlintSha256  = '6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d
 $ShellcheckVersion = '0.11.0'
 $ShellcheckUrl     = "https://github.com/koalaman/shellcheck/releases/download/v$ShellcheckVersion/shellcheck-v$ShellcheckVersion.zip"
 $ShellcheckSha256  = '8a4e35ab0b331c85d73567b12f2a444df187f483e5079ceffa6bda1faa2e740e'
+
+# OpenCppCoverage is an external tool for `make coverage`, installed through
+# winget and never linked.
+$OpenCppCoverageId      = 'OpenCppCoverage.OpenCppCoverage'
+$OpenCppCoverageVersion = '0.9.9.0'
+$OpenCppCoverageExe     = Join-Path $env:ProgramFiles 'OpenCppCoverage\OpenCppCoverage.exe'
 
 if (-not $VcpkgRoot) {
     if ($env:VCPKG_ROOT) {
@@ -177,34 +186,18 @@ if (-not $VcpkgRoot) {
 }
 
 # vcpkg.json at $RepoRoot is the single authoritative dependency pin (curl,
-# gtest, builtin-baseline) -- see msvc-build-conventions.
-# Manifest-mode installs land under a per-TRIPLET install root, NOT
-# $VcpkgRoot\installed\<triplet>\ (the latter is classic-mode only) --
-# confirmed by running `vcpkg list` with cwd at $RepoRoot and observing it
-# report against a project-local tree instead of the vcpkg checkout's own
-# installed/ directory.
+# gtest, builtin-baseline).
+# Manifest-mode installs land in a project-local tree, not in the vcpkg
+# checkout's own installed/ directory.
 #
-# Each triplet gets its OWN install root ($VcpkgInstalledRootX86,
-# $VcpkgInstalledRootX64) passed explicitly via `--x-install-root`, rather
-# than sharing one $RepoRoot\vcpkg_installed\ for both. This is load-bearing,
-# not cosmetic: confirmed by real execution (a first real re-run,
-# 2026-09-18) that running `vcpkg install --triplet=B` against a shared
-# install root that already contains a prior `--triplet=A` install PRINTS
-# "The following packages will be removed: curl:A, gtest:A, zlib:A" and then
-# actually deletes A's triplet subdirectory -- manifest mode treats the
-# installed tree as a closure to synchronize to exactly the currently
-# requested triplet, not a set of independent per-triplet subtrees that
-# happen to coexist under one root, even though the on-disk layout
-# (installed/<triplet>/...) looks like it should support that. Verified with
-# a direct `vcpkg install --triplet=x86-windows-static` followed by a direct
-# `vcpkg install --triplet=x64-windows-static`, both from $RepoRoot with no
-# script involved: the second call's own console output named the first
-# call's packages for removal, and `x86-windows-static\` was gone from disk
-# immediately afterward. Giving each triplet a separate `--x-install-root`
-# eliminates the collision entirely (re-verified: two separate roots, both
-# populated, neither call removed the other's directory).
+# Each triplet gets its own install root ($VcpkgInstalledRootX86,
+# $VcpkgInstalledRootX64), passed via `--x-install-root`, instead of one shared
+# $RepoRoot\vcpkg_installed\. In manifest mode `vcpkg install --triplet=B`
+# against a root that already holds a `--triplet=A` install removes A's
+# packages ("The following packages will be removed: ..."), because the
+# installed tree is synchronized to exactly the requested triplet. Separate
+# roots keep both triplets on disk.
 # .gitignore excludes vcpkg_installed*/, matching both root names below.
-# Rationale: see docs/development-environment.md#manifest-mode-triplet-installs-need-separate-install-roots
 $VcpkgInstalledRootX86 = Join-Path $RepoRoot 'vcpkg_installed-x86'
 $VcpkgInstalledRootX64 = Join-Path $RepoRoot 'vcpkg_installed-x64'
 
@@ -398,7 +391,6 @@ function Test-NativeToolsArch {
     # $LASTEXITCODE. The architecture check further below is a deliberately
     # separate invocation, so a missing-tool failure and an architecture
     # mismatch are reported as distinct reasons.
-    # Rationale: see docs/development-environment.md#where-probes-chained-with-bare--not-
     $whereCmdLine = "call `"$VcvarsallPath`" $Arch >nul 2>&1 && where cl & where rc & where link & where dumpbin"
     $whereOutput = & cmd.exe /c $whereCmdLine 2>&1
     $whereExitCode = $LASTEXITCODE
@@ -420,7 +412,6 @@ function Test-NativeToolsArch {
     # `/v:on`), not `%VAR%` -- plain `%VAR%` expands at parse time, before
     # vcvarsall.bat has run, and would resolve to the literal token instead
     # of the value.
-    # Rationale: see docs/development-environment.md#native-tools-architecture-detection-test-nativetoolsarch
     $archCmdLine = "call `"$VcvarsallPath`" $Arch >nul 2>&1 && echo !VSCMD_ARG_TGT_ARCH!"
     $archOutputText = ((& cmd.exe /v:on /c $archCmdLine 2>&1) -join "`n").Trim()
 
@@ -556,7 +547,7 @@ Invoke-Step -Name 'build environment variables' -Body {
     }
 
     if ($stored -gt 0) {
-        Add-Result -Step 'build environment variables' -Status 'OK' -Message 'Open a new terminal window and restart VS Code to see the stored variables. See docs/development-environment.md for refresh and removal.'
+        Add-Result -Step 'build environment variables' -Status 'OK' -Message 'Open a new terminal window and restart VS Code to see the stored variables. See the project documentation for refresh and removal.'
     }
 }
 
@@ -577,8 +568,7 @@ Invoke-Step -Name 'make' -Body {
     }
 
     # Preference order: Scoop, then existing MSYS2, then Chocolatey, then
-    # manual instructions (judgment call, not mandated by the plan).
-    # Rationale: see docs/development-environment.md#make-installer-preference-order
+    # manual instructions.
     if (Get-Command scoop -ErrorAction SilentlyContinue) {
         Add-Result -Step 'make' -Status 'WARN' -Message 'Not found; installing via Scoop.'
         & scoop install make 2>&1 | Out-Null
@@ -706,29 +696,15 @@ Invoke-Step -Name 'pwsh 7' -Body {
 # vcpkg.exe (and its command-line behavior, including flags like
 # --x-install-root below) does the resolving in the first place.
 #
-# Why this matters: the triplet-isolation fix above (separate
-# --x-install-root per architecture) depends on a flag vcpkg's own --help
-# marks "(experimental)". An un-pinned `git clone` (previously: always
-# tracking the moving default branch tip) could silently pick up a future
-# vcpkg release that weakens or changes that flag's semantics without
-# renaming or removing it -- which would at least fail loudly. Pinning the
-# tool means a fresh bootstrap months from now reproduces the exact vcpkg
-# build this project has already verified end-to-end, instead of whatever
-# the default branch tip happens to be that day.
+# Why this matters: the per-triplet install roots above depend on a flag that
+# vcpkg's own --help marks "(experimental)". An un-pinned `git clone` tracks
+# the moving default branch tip and could pick up a vcpkg release that changes
+# that flag's semantics. Pinning the tool means a fresh bootstrap reproduces
+# the exact vcpkg build this project verifies against.
 #
-# 2026.07.29 confirmed via `git ls-remote --tags
-# https://github.com/microsoft/vcpkg.git` on 2026-09-18 to be the latest
-# real, tagged upstream release (annotated tag object
-# c76c06644034521fb761a39f8f52d8e87d1103d5, dereferencing to commit
-# 9e593bb18ea69cc5095e012465dcd675a822ed0d) -- not invented. It is also the
-# same release generation already proven working end-to-end by this
-# project's own successful run (that run's `vcpkg version` reported
-# `2026-07-27-...`, i.e. a commit from two days before this tag), so
-# pinning to it does not change behavior on an already-working machine.
-# Re-derive this the same way (`git ls-remote --tags`, pick the newest
-# non-`^{}` entry) if this pin is ever bumped; update this comment's
-# provenance, not just the value.
-# Rationale: see docs/development-environment.md#pinning-the-vcpkg-tool-itself
+# Re-derive the pin the same way when bumping it (`git ls-remote --tags
+# https://github.com/microsoft/vcpkg.git`, newest non-`^{}` entry) and keep
+# the value at or after the commit of vcpkg.json's builtin-baseline.
 $VcpkgPinnedTag = '2026.07.29'
 
 function Get-VcpkgExe {
@@ -747,17 +723,12 @@ function Repair-ShallowVcpkgClone {
         from the single cloned commit, so a manifest install against a
         shallow checkout fails with "failed to unpack tree object ...
         vcpkg was cloned as a shallow repository" as soon as it needs a
-        port-version commit that isn't the tip -- confirmed by actually
-        running `vcpkg install --dry-run` against this machine's
-        pre-existing checkout, not by inspection (consistent with this
-        project's static-review-is-not-enough pattern).
+        port-version commit that isn't the tip.
 
-        Earlier revisions of this script bootstrapped with
-        `git clone --depth 1`, so an existing checkout can still be
-        shallow even though $Root already exists and vcpkg.exe already
-        resolves (the early-return path in Install-VcpkgIfMissing).
-        Self-heals by unshallowing in place -- idempotent: a fast
-        `rev-parse` no-op on a checkout that is already full.
+        A checkout cloned with `--depth 1` can still exist even though $Root
+        already exists and vcpkg.exe already resolves (the early-return path
+        in Install-VcpkgIfMissing). This unshallows it in place; on a checkout
+        that is already full it is a fast `rev-parse` no-op.
 
         Must run BEFORE Set-VcpkgPinnedVersion (see below), which it does
         in Install-VcpkgIfMissing's existing-checkout path: checking out a
@@ -778,7 +749,7 @@ function Repair-ShallowVcpkgClone {
         return
     }
 
-    Add-Result -Step 'vcpkg bootstrap (unshallow check)' -Status 'WARN' -Message "Existing vcpkg checkout at $Root is a shallow clone (from an earlier version of this script); manifest-mode installs need full history. Unshallowing now -- downloads the full registry history, can take a few minutes."
+    Add-Result -Step 'vcpkg bootstrap (unshallow check)' -Status 'WARN' -Message "Existing vcpkg checkout at $Root is a shallow clone (cloned with --depth 1); manifest-mode installs need full history. Unshallowing now -- downloads the full registry history, can take a few minutes."
     & git -C $Root fetch --unshallow 2>&1 | Out-Null
     $isShallowAfter = ((& git -C $Root rev-parse --is-shallow-repository 2>$null) -join '').Trim()
     if ($isShallowAfter -ne 'true') {
@@ -900,10 +871,9 @@ function Assert-VcpkgBaselinePin {
         paths), so $Root already reflects whatever commit the tool pin
         actually landed on.
 
-        Mirrors the equivalent CI step in .github/workflows/ci.yml ("Verify
-        vcpkg tool pin matches vcpkg.json's builtin-baseline") -- keep both
-        in sync if this check's logic ever changes.
-        Rationale: see docs/development-environment.md#pinning-the-vcpkg-tool-itself
+        Mirrors the equivalent CI step in .github/actions/provision/action.yml
+        ("Verify vcpkg tool pin matches vcpkg.json's builtin-baseline") -- keep
+        both in sync if this check's logic ever changes.
     #>
     param([Parameter(Mandatory)][string]$Root)
 
@@ -1002,8 +972,7 @@ function Install-VcpkgIfMissing {
     # Pin the vcpkg TOOL itself to a known-good release tag before building
     # it, so a fresh bootstrap reproduces the exact vcpkg version this
     # project has verified end-to-end rather than whatever the default
-    # branch tip happens to be. See Set-VcpkgPinnedVersion's doc comment
-    # and docs/development-environment.md for the full rationale.
+    # branch tip happens to be. See Set-VcpkgPinnedVersion's doc comment.
     Set-VcpkgPinnedVersion -Root $Root | Out-Null
 
     return Invoke-VcpkgBootstrap -Root $Root
@@ -1013,9 +982,7 @@ function Install-ManifestTriplet {
     <#
         Manifest-mode install: reads dependencies (curl, gtest), the
         builtin-baseline, and the curl version override from vcpkg.json at
-        $RepoRoot -- no package name on the command line any more, unlike
-        the old classic-mode `vcpkg install curl:<triplet>` /
-        `vcpkg install gtest:<triplet>` invocations this replaces. Requires
+        $RepoRoot -- no package name on the command line. Requires
         the working directory at $RepoRoot (set once via Push-Location near
         the top of this script) so vcpkg auto-detects vcpkg.json; this
         vcpkg build (`vcpkg version` = 2026-07-27-...) exposes no
@@ -1033,13 +1000,11 @@ function Install-ManifestTriplet {
         $InstallRoot is passed as `--x-install-root` and MUST be a
         triplet-exclusive directory (see Get-VcpkgInstallRoot / the comment
         above $VcpkgInstalledRootX86 for why: a shared install root causes
-        one triplet's install to delete the other's, confirmed by real
-        execution, not by inspection).
+        one triplet's install to delete the other's).
 
         No explicit "schannel" feature: the current vcpkg curl port has no
         such feature, and SChannel is already wired in automatically via
         curl's default "ssl" feature on Windows.
-        Rationale: see docs/development-environment.md#curl-no-schannel-vcpkg-feature
     #>
     param(
         [Parameter(Mandatory)][string]$VcpkgExe,
@@ -1082,18 +1047,9 @@ $tailText
         return $false
     }
 
-    # A zero exit code is necessary but not sufficient: it only says this
-    # ONE invocation's own plan completed, not that the triplet's artifacts
-    # are actually sitting on disk afterward. This closes exactly the gap
-    # a real re-run exposed -- the previous version of this function
-    # declared OK purely from $LASTEXITCODE, and that OK later turned out to
-    # be meaningless once a subsequent call (for the other triplet, against
-    # a then-shared install root) deleted what this one had just produced.
-    # Separate per-triplet install roots (see $VcpkgInstalledRootX86 /
-    # $VcpkgInstalledRootX64 above) remove that specific failure mode
-    # structurally, but this check stays as a direct, defence-in-depth
-    # verification that OK means "the lib directory genuinely exists", not
-    # just "the subprocess exited zero".
+    # A zero exit code is not sufficient: it only says this one invocation's
+    # plan completed. Check that the triplet's lib directory exists, so OK
+    # means the artifacts are on disk.
     $tripletLibDir = Join-Path $InstallRoot "$Triplet\lib"
     if (-not (Test-Path -LiteralPath $tripletLibDir)) {
         Add-Result -Step $StepLabel -Status 'FAIL' -Message "``vcpkg install`` exited 0, but the expected lib directory does not exist afterward: $tripletLibDir -- treat this as a real failure, not a pass; do not trust exit code alone."
@@ -1109,23 +1065,21 @@ function Copy-TripletLibs {
         Copies ONLY the product-linked dependency files (libcurl.lib,
         zs.lib) into lib/<arch>/, which the Makefile's LIBS variable links
         directly into the shipped DLL -- deliberately NOT a blanket
-        "copy everything in lib/" like the earlier version of this function.
+        "copy everything in lib/".
 
         Under manifest mode, curl/zlib AND gtest/gmock are all listed in one
-        vcpkg.json and land together in the same triplet lib/ directory
-        (confirmed by real execution: the unfiltered
-        version of this function copied gmock.lib and gtest.lib into
-        lib/x64/ alongside libcurl.lib and zs.lib). gtest.lib/gmock.lib
+        vcpkg.json and land together in the same triplet lib/ directory, so
+        a blanket copy would put gmock.lib and gtest.lib into
+        lib/<arch>/ alongside libcurl.lib and zs.lib. gtest.lib/gmock.lib
         reaching lib/<arch>/ is not a linker-safety bug today -- the
         Makefile's LIBS names only libcurl.lib and zs.lib explicitly, so
         link.exe never pulls the extras in via /LIBPATH alone -- but it is
         unnecessary copy noise in the product-linked directory and violates
         the product-linked-vs-test-only split this project maintains
-        elsewhere (see msvc-build-conventions). gmock specifically is not
+        elsewhere. gmock specifically is not
         used by this project at all (TEST_LIBS only ever names gtest.lib
         gtest_main.lib), so it has no legitimate destination, product or
         test-only.
-        Rationale: see docs/development-environment.md#manifest-mode-triplet-installs-need-separate-install-roots
     #>
     param(
         [Parameter(Mandatory)][string]$InstalledRoot,
@@ -1134,8 +1088,8 @@ function Copy-TripletLibs {
     )
 
     # $InstalledRoot is the triplet-exclusive install root (see
-    # $VcpkgInstalledRootX86 / $VcpkgInstalledRootX64), NOT
-    # $VcpkgRoot\installed\, which is where classic mode would have put this.
+    # $VcpkgInstalledRootX86 / $VcpkgInstalledRootX64), not
+    # $VcpkgRoot\installed\.
     $srcLibDir = Join-Path $InstalledRoot "$Triplet\lib"
     if (-not (Test-Path -LiteralPath $srcLibDir)) {
         Add-Result -Step "lib copy ($Triplet)" -Status 'FAIL' -Message "Expected lib directory not found: $srcLibDir"
@@ -1206,7 +1160,7 @@ function Get-InstalledCurlVersion {
     # --x-install-root must match the root that Triplet was actually
     # installed into (see $VcpkgInstalledRootX86 / $VcpkgInstalledRootX64);
     # without it, `vcpkg list` resolves against its own default install
-    # root, which no longer matches once triplets use separate roots.
+    # root, which does not match the per-triplet roots.
     $line = & $VcpkgExe list "curl:$Triplet" "--x-install-root=$InstallRoot" 2>$null | Select-Object -First 1
     if ($line -match '\S+\s+(\S+)') {
         return $Matches[1]
@@ -1234,7 +1188,8 @@ Invoke-Step -Name 'vcpkg / curl' -Body {
     # inside Install-VcpkgIfMissing above) has had a chance to act, before any
     # manifest install is attempted, so a mismatch is reported clearly instead
     # of surfacing later as a confusing "no version database entry" error from
-    # vcpkg itself. Mirrors the equivalent step in .github/workflows/ci.yml.
+    # vcpkg itself. Mirrors the equivalent step in
+    # .github/actions/provision/action.yml.
     Assert-VcpkgBaselinePin -Root $VcpkgRoot
 
     $okX86 = Install-ManifestTriplet -VcpkgExe $vcpkgExe -Triplet 'x86-windows-static' -InstallRoot $VcpkgInstalledRootX86 -StepLabel 'vcpkg install (x86-windows-static)'
@@ -1279,7 +1234,7 @@ Invoke-Step -Name 'vcpkg / curl' -Body {
 # reported independently of curl's -- per the same probe-before-acting /
 # doesn't-abort-the-rest pattern this script uses throughout.
 #
-# Under manifest mode this step no longer has its own install call: curl
+# Under manifest mode this step has no install call of its own: curl
 # and gtest are both listed in vcpkg.json, so the single
 # `vcpkg install --triplet=<T>` command run by the "vcpkg / curl" step
 # above already provisions gtest too. This step consumes that shared
@@ -1316,9 +1271,8 @@ function Copy-GTestTripletLibs {
     )
 
     # $InstalledRoot is the triplet-exclusive install root (see
-    # $VcpkgInstalledRootX86 / $VcpkgInstalledRootX64), NOT
-    # $VcpkgRoot\installed\, which is where classic mode would have put this
-    # (see Copy-TripletLibs).
+    # $VcpkgInstalledRootX86 / $VcpkgInstalledRootX64), not
+    # $VcpkgRoot\installed\.
     $srcLibDir        = Join-Path $InstalledRoot "$Triplet\lib"
     $srcManualLinkDir = Join-Path $srcLibDir 'manual-link'
 
@@ -1356,9 +1310,8 @@ function Copy-GTestHeaders {
     <#
         GoogleTest headers are architecture-agnostic (no per-arch #ifdef
         content relevant here), so they are copied once from whichever
-        triplet's install succeeded, not once per architecture -- matching
-        the Makefile's TEST_INCLUDES comment ("GoogleTest headers are
-        architecture-agnostic ... only the .lib binaries are per-architecture").
+        triplet's install succeeded, not once per architecture; only the
+        .lib binaries are per-architecture.
         Standard CMake/GNUInstallDirs layout for the googletest project
         installs public headers to <prefix>/include/gtest/*.h; this is
         upstream GoogleTest's own long-standing install convention, not
@@ -1371,9 +1324,8 @@ function Copy-GTestHeaders {
     )
 
     # $InstalledRoot is the triplet-exclusive install root (see
-    # $VcpkgInstalledRootX86 / $VcpkgInstalledRootX64), NOT
-    # $VcpkgRoot\installed\, which is where classic mode would have put this
-    # (see Copy-TripletLibs).
+    # $VcpkgInstalledRootX86 / $VcpkgInstalledRootX64), not
+    # $VcpkgRoot\installed\.
     $srcIncludeDir = Join-Path $InstalledRoot "$Triplet\include\gtest"
     if (-not (Test-Path -LiteralPath $srcIncludeDir)) {
         Add-Result -Step 'gtest headers' -Status 'FAIL' -Message "Expected header directory not found: $srcIncludeDir"
@@ -1509,7 +1461,7 @@ file into include/vendor/.
 }
 
 # ===========================================================================
-# Step 8 -- directory skeleton (lib/x86, lib/x64) + lib/README
+# Step 9 -- directory skeleton (lib/x86, lib/x64) + lib/README
 # ===========================================================================
 
 Invoke-Step -Name 'lib skeleton + README' -Body {
@@ -1630,7 +1582,7 @@ Last refreshed: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') by scripts/setup-dev-e
 }
 
 # ===========================================================================
-# Step 9 -- verify (never fetch) the Vector CAPL SDK headers
+# Step 10 -- verify (never fetch) the Vector CAPL SDK headers
 # ===========================================================================
 
 Invoke-Step -Name 'CAPL SDK headers' -Body {
@@ -1741,7 +1693,7 @@ SHA-256 mismatch for $Url -- refusing to extract or install it.
 }
 
 function Add-UserPathEntry {
-    # Registry edit, not SetEnvironmentVariable (it would flatten REG_EXPAND_SZ to REG_SZ); see docs/development-environment.md.
+    # Registry edit, not SetEnvironmentVariable (it would flatten REG_EXPAND_SZ to REG_SZ).
     param([Parameter(Mandatory)][string]$Dir)
 
     $normalize = { param($p) [Environment]::ExpandEnvironmentVariables($p).Trim().TrimEnd('\') }
@@ -1791,6 +1743,43 @@ Invoke-Step -Name 'lint tools' -Body {
 
     if ($okAl -and $okSc) {
         Add-Result -Step 'lint tools' -Status 'OK' -Message 'Open a new terminal window, then lint the workflows from the repo root with: actionlint -color'
+    }
+}
+
+# ===========================================================================
+# Step 12 -- OpenCppCoverage via winget
+# ===========================================================================
+
+Invoke-Step -Name 'OpenCppCoverage' -Body {
+    if ($SkipCoverageTool) {
+        Add-Result -Step 'OpenCppCoverage' -Status 'SKIP' -Message 'Skipped by -SkipCoverageTool.'
+        return
+    }
+
+    $manual = "winget install -e --id $OpenCppCoverageId --version $OpenCppCoverageVersion"
+
+    if (Test-Path -LiteralPath $OpenCppCoverageExe) {
+        Add-Result -Step 'OpenCppCoverage' -Status 'OK' -Message "Already installed ($OpenCppCoverageExe)."
+        return
+    }
+
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Add-Result -Step 'OpenCppCoverage' -Status 'WARN' -Message "winget not found, so OpenCppCoverage was not installed. make coverage needs it. Install it with: $manual"
+        return
+    }
+
+    & winget list --id $OpenCppCoverageId -e 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Add-Result -Step 'OpenCppCoverage' -Status 'WARN' -Message "winget lists OpenCppCoverage, but $OpenCppCoverageExe does not exist. Set OPENCPPCOVERAGE to its location when running make coverage, or reinstall it."
+        return
+    }
+
+    Add-Result -Step 'OpenCppCoverage' -Status 'WARN' -Message "Not found; installing $OpenCppCoverageVersion via winget. Accept the elevation prompt (UAC)."
+    & winget install -e --id $OpenCppCoverageId --version $OpenCppCoverageVersion --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null
+    if (Test-Path -LiteralPath $OpenCppCoverageExe) {
+        Add-Result -Step 'OpenCppCoverage' -Status 'OK' -Message "Installed via winget ($OpenCppCoverageExe)."
+    } else {
+        Add-Result -Step 'OpenCppCoverage' -Status 'WARN' -Message "Install did not produce $OpenCppCoverageExe (the elevation prompt may have been declined). Install it with: $manual"
     }
 }
 

@@ -40,6 +40,7 @@ lib/x86/, lib/x64/       static dependencies (.lib), built with /MT —
 lib/gtest/x86/, x64/     GoogleTest (.lib), built with /MT — build-time-only,
                          linked into the test executable, NEVER the DLL
 build/x86/, build/x64/   build output (.dll, .lib, .exp, .res) — gitignored
+build/coverage/<arch>/   coverage build and reports — gitignored
 include/vendor/          third-party headers (json.hpp, capl-dll-sdk/,
                          gtest/ — the latter is test-only, same rule as
                          lib/gtest/ above)
@@ -118,7 +119,7 @@ version number found anywhere as a bug.
 ## Local builds — the only sanctioned invocation
 
 - Building and testing locally is only ever done via `make <target>`
-  (`make build-x86`, `make build-x64`, `make test`, `make clean`). No agent
+  (`make build-x86`, `make build-x64`, `make test`, `make coverage`, `make clean`). No agent
   other than `build-pipeline-engineer`, doing actual build-system
   maintenance, may author, edit, or invoke a standalone build script, batch
   file, or direct `cl.exe`/`link.exe`/`rc.exe` invocation.

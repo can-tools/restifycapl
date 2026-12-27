@@ -1,4 +1,4 @@
-# See docs/release-process.md.
+# release.yml -- builds both DLLs and publishes the GitHub release.
 
 name: Release
 
@@ -274,7 +274,13 @@ jobs:
 
           Check a download: in PowerShell, `Get-FileHash restifycapl-x64.dll` must print the hash listed for that file in `SHA256SUMS` (likewise `restifycapl-x86.dll`).
 
-          Both DLLs carry a GitHub build-provenance attestation, which the release workflow verifies before publishing; to verify it yourself, see `docs/release-process.md` in the source archive.
+          Both DLLs carry a GitHub build-provenance attestation, which the release workflow verifies before publishing. To verify it yourself, with the GitHub CLI installed:
+
+          ```
+          gh attestation verify restifycapl-x64.dll --repo ${{ github.repository }} --signer-workflow ${{ github.repository }}/.github/workflows/release.yml
+          ```
+
+          (likewise `restifycapl-x86.dll`).
           EOF
             printf '\n### Export table\n\n<details>\n<summary>%s functions</summary>\n\n' "$rows"
             cat parts/table/export-table.md

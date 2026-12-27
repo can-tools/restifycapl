@@ -1,19 +1,9 @@
 // version.rc -- restifycapl (CAPL REST DLL)
 //
-// No version number is ever hand-edited in this file. VER_MAJOR, VER_MINOR,
-// VER_BUILD, VER_REV and VER_STRING are supplied by the Makefile via
-// `rc.exe /D ...` (see msvc-build-conventions skill and the "Versioning"
-// section of Makefile). The #ifndef fallbacks below exist only so a bare
-// `rc.exe version.rc` (no /D flags) still compiles -- they are not a second
-// place version numbers live; the Makefile's derivation from the Git tag /
-// commit count is the single source of truth.
-//
-// FILEVERSION/PRODUCTVERSION are four 16-bit fields (major,minor,build,
-// revision), each capped at 65535 -- they wrap silently if fed anything
-// larger, so only small integers are ever passed in here. VER_STRING is
-// free text (not numerically constrained) and carries the full
-// `git describe --tags --always --dirty` output for the human-readable
-// FileVersion/ProductVersion strings.
+// Version values come from the Makefile via `rc.exe /D VER_MAJOR=... VER_STRING=...`;
+// nothing is hand-edited here. The #ifndef fallbacks only let a bare `rc.exe` run compile.
+// FILEVERSION/PRODUCTVERSION are four 16-bit fields (max 65535, wrapping silently);
+// VER_STRING is free text for the FileVersion/ProductVersion strings.
 
 #ifndef VER_MAJOR
 #define VER_MAJOR 0

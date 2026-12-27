@@ -1917,15 +1917,21 @@ The step does these things in this order:
 - It writes `dist/notes.md` with these parts, in this order:
   1. The content of `parts/body/notes-body.md`.
   2. The heading `### Using this release`.
-  3. Three paragraphs. The first two read:
+  3. Three paragraphs, a fenced block and a closing line. They read:
 
-     ```
+     ````
      Take `capl/` from this tag's source archive; a DLL and `capl/` from different versions fail at CAPL compile.
 
      Check a download: in PowerShell, `Get-FileHash restifycapl-x64.dll` must print the hash listed for that file in `SHA256SUMS` (likewise `restifycapl-x86.dll`).
+
+     Both DLLs carry a GitHub build-provenance attestation, which the release workflow verifies before publishing. To verify it yourself, with the GitHub CLI installed:
+
+     ```
+     gh attestation verify restifycapl-x64.dll --repo ${{ github.repository }} --signer-workflow ${{ github.repository }}/.github/workflows/release.yml
      ```
 
-     The third paragraph says that both DLLs carry a GitHub build-provenance attestation, which the release workflow verifies before publishing, and points to a document in the source archive for verifying it yourself.
+     (likewise `restifycapl-x86.dll`).
+     ````
   4. The heading `### Export table`.
   5. A `<details>` block whose `<summary>` is `$rows functions`, with the content of `parts/table/export-table.md` and then `</details>`.
 - It counts the characters of `dist/notes.md`: the length of the file decoded as UTF-8, minus the number of surrogate pairs. If the count, `chars`, is above 125000, it ends with exit code 1 and this error:

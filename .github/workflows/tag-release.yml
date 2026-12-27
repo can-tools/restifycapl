@@ -1,4 +1,4 @@
-# tag-release.yml -- the tagging bot: tags a merged, faithful release commit on main and dispatches the release. See docs/release-process.md.
+# tag-release.yml -- the tagging bot: tags a merged, faithful release commit on main and dispatches the release.
 
 name: Tag Release
 
