@@ -9,7 +9,7 @@ on:
     branches: [main, "feat/**", "stage/**", "chore/**", "fix/**", "docs/**"]
   pull_request:
     branches: [main]
-  # A dispatch runs the jobs on any ref, for example release/next, which no push filter covers.
+  # A manual dispatch runs the jobs on any ref, including one no push filter covers.
   workflow_dispatch:
 
 permissions:

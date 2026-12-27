@@ -20,7 +20,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      actions: write
     concurrency:
       group: release-pr-build
       cancel-in-progress: false
@@ -363,20 +362,6 @@ jobs:
           elif [ "$count" -ge 2 ]; then
             echo "::warning::pull request #$number has $count bump:* labels; none was changed, and the bump label check stays red until exactly one is left"
           fi
-
-      - name: Dispatch CI and the bump label check on release/next
-        if: steps.build.outputs.skip == 'false'
-        shell: bash
-        run: |
-          errfile="$RUNNER_TEMP/dispatch.err"
-          for workflow in ci.yml bump-label.yml; do
-            code=0; out=$(gh workflow run "$workflow" --ref release/next 2>"$errfile") || code=$?
-            if [ "$code" -ne 0 ]; then
-              echo "::error::could not dispatch $workflow on release/next (exit $code): $(printf '%s' "$out" | tr '\r\n' '  ') $(tr '\r\n' '  ' < "$errfile")"
-              exit 1
-            fi
-          done
-          printf "%s\n\n" "Dispatched ci.yml and bump-label.yml on release/next." >> "$GITHUB_STEP_SUMMARY"
 
   labels:
     if: >-
