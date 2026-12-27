@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "core/status.h"
+#include "../test-support/alloc-failure.h"
 #include "../test-support/status-print.h"
 #include "fake-transport.h"
 
@@ -433,4 +434,28 @@ TEST(ResolveTransferResult, NotExceededPassesOkThrough) {
 
 TEST(ResolveTransferResult, NotExceededPassesMappedErrorThrough) {
   EXPECT_EQ(ResolveTransferResult(false, Status::NetworkError), Status::NetworkError);
+}
+
+// ---------------------------------------------------------------------------
+// CurlTransport::Perform: an exception is InternalError, never NetworkError.
+// The allocation fails while the header lines are built, before any socket
+// is touched.
+// ---------------------------------------------------------------------------
+
+TEST(CurlTransportExceptions, AllocationFailureInPerformIsInternalErrorNotNetworkError) {
+  HttpRequest request = MakeRequest("http://example.invalid/");
+  request.headers.push_back(
+      HttpHeader{"X-Long-Header-Name", "a-long-header-value-of-some-length"});
+  HttpResponse response;
+  Status status;
+  int failedAllocations = 0;
+  {
+    FailAllocations failAllocations;
+    status = DefaultTransport().Perform(request, response);
+    failedAllocations = g_failedAllocations;
+  }
+
+  EXPECT_EQ(status, Status::InternalError);
+  EXPECT_NE(status, Status::NetworkError);
+  EXPECT_GT(failedAllocations, 0);
 }

@@ -112,11 +112,13 @@ returned `Ok`, and nothing else.
 | `UnknownRequestId` (`-27`) | Rows 14-17 | The id is `0`, was never issued, or the slot is `Consumed`/`Abandoned`/`Free`. |
 | `WaitTimeout` (`-28`) | Row 15 | `restifyAwaitResponse`'s deadline was reached. |
 | `AsyncStartFailed` (`-29`) | Rows 8-13 | A worker thread could not be created. |
+| `InternalError` (`-35`) | Rows 8-18 | An unexpected failure inside the DLL (for example, memory runs out). No exception crosses into CANoe. On rows 8-13 `requestId` is `0` and no slot is taken; an exception inside a worker's transfer instead completes that request with `requestStatus` `-35`, read through row 16. |
 
 `RequestCancelled` (`-24`) is internal to `AsyncEngine`/`HttpClient` and is
 never returned to CAPL -- a cancelled request never reaches `Complete` (see
 `docs/status-codes.md`). Once a request is `Complete`, transport-level
-failures (`-18..-23`) surface through `requestStatus` at read time, not
+failures (`-18..-23`, where `-18` means a network failure only) and `-35`
+surface through `requestStatus` at read time, not
 through the dispatch or lifecycle return codes above.
 
 ## Poll (`restifyPollResponse`, row 14)
@@ -154,7 +156,7 @@ the request's own resolved `totalTimeoutMs`, measured from the call.
    - fits: `0`, and the slot moves to `Consumed` -- a second read of the
      same id then returns `-27`.
 
-`requestStatus` can only be `0` or a code in `-18..-23`; an HTTP 4xx/5xx
+`requestStatus` can only be `0`, a code in `-18..-23` or `-35`; an HTTP 4xx/5xx
 response is `requestStatus == 0` with the code in `httpStatusCode`, exactly
 as for the sync surface. Binary response bodies are out of scope for the
 same reason given in `docs/capl-sync-surface.md`.
