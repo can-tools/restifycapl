@@ -184,9 +184,9 @@ Branches 1, 2 and 3 may run in parallel:
 
 Branch 4 starts after branches 1 and 2 are merged.
 
-Status of branch 1 (`fix/exception-boundary`): CPP-47 and TEST-26 are done. The builds on x86 and x64 have 0 warnings, the tests pass 748 of 748 on x86 and on x64, and `code-reviewer` found no Must-fix and no Should-fix. The branch waits for the user's merge.
+Status of branch 1 (`fix/exception-boundary`): CPP-47 and TEST-26 are done. The builds on x86 and x64 have 0 warnings, the tests pass 748 of 748 on x86 and on x64, and `code-reviewer` found no Must-fix and no Should-fix. The branch is merged into main (#59).
 
-Status of branch 2 (`chore/build-cleanup`): BPE-13 is done. The builds on x86 and x64 succeed, the tests pass 723 of 723 on x86 and on x64, `make coverage` measures 85.7% of lines on x86 and 85.4% on x64, `make -n` of the build and test targets is unchanged on both architectures, actionlint is clean, and `code-reviewer` found no Must-fix. The branch waits for the user's push and merge.
+Status of branch 2 (`chore/build-cleanup`): BPE-13 is done. Main, with branch 1, is merged into the branch. The builds on x86 and x64 succeed, the tests pass 748 of 748 on x86 and on x64, `make coverage` measures 86.6% of lines on x86 and 85.9% on x64, `make -n` of the build and test targets is unchanged on both architectures, actionlint is clean, and `code-reviewer` found no Must-fix. The branch waits for the user's push and merge.
 
 ## 5. Decisions in force
 
