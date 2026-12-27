@@ -61,7 +61,7 @@ Last used IDs: BPE-48, CPP-47, TEST-26, REV-24, HUM-45. An ID is used once it is
 
 ## 4. Next step
 
-Stage 15. `planner` prepares its plan before any change is made. Stage 15 needs no human approval unless it touches the export table, the status codes, `/MT`, or what CI ships.
+Stage 15. Its plan is in `docs/work/stage-15-cleanup-consistency/plans/plan.md`, and branches 1-3 start. Stage 15 needs no human approval unless it touches the export table, the status codes, `/MT`, or what CI ships.
 
 ## 5. Rules
 
