@@ -87,8 +87,8 @@ next-version: the previous version is the highest tag as above. -Level or -Label
 one) decides the bump: major adds one to the first field, minor to the second, patch to the third.
 -Level none and a resulting field above 65535 fail with exit 1. stdout carries only the version.
 A major bump is never computed by level; the only way to it is the label bump:major.
-A release commit is a "release/next (#N)" commit after the last tag whose pull request data matches; the
-definition is in docs/ci-pipeline.md, "Content-free release recognition". Nothing is read from CHANGELOG.md.
+A release commit is a "release/next (#N)" commit after the last tag whose pull request data matches.
+Nothing is read from CHANGELOG.md.
 release-prs prints the numbers N of the commits whose subject has that form, valid or not.
 pending-cut looks at the newest valid release commit only. With none it prints proceed. A faithful one that is
 the origin/main tip prints waiting (re-run the failed tag-release.yml run if it failed). Any other one is

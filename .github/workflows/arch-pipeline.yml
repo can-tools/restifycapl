@@ -1,5 +1,5 @@
 # arch-pipeline.yml -- reusable build + test pipeline for one architecture,
-# called by ci.yml. See docs/ci-pipeline.md.
+# called by ci.yml.
 
 name: Architecture pipeline
 

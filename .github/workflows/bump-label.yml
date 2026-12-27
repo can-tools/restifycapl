@@ -1,4 +1,4 @@
-# bump-label.yml -- the `bump label` check. See docs/ci-pipeline.md.
+# bump-label.yml -- the `bump label` check.
 
 name: Bump label
 

@@ -1,4 +1,4 @@
-# release-pr.yml -- the release bot: builds release/next and its pull request, and rewrites the version preview of its body on a label change. See docs/release-process.md.
+# release-pr.yml -- the release bot: builds release/next and its pull request, and rewrites the version preview of its body on a label change.
 
 name: Release PR
 

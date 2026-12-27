@@ -13,17 +13,19 @@ Inline comments explain **why**, never **what** or **how** — the code already 
 2. **One line, WHY only.** When the reason for a non-obvious construct isn't recoverable from the code. One line, no wrapping.
 3. **A multi-line block — only as an editing trap.** Permitted *only* when a future editor of that exact construct would otherwise reintroduce a specific, previously-observed bug, or violate a one-way-door decision. Must state the trap in its first line, must be ≤ 10 lines, must contain no historical narrative and no rejected-options discussion. If you cannot name the bug it prevents, it is not tier 3.
 
+A comment states briefly what the code does and why, in its own words. It points nowhere: no skill, no `docs/` file, no `CLAUDE.md`, no plan. It names another source file only when the two must change together. Longer rationale lives in `docs/<topic>.md`, without a pointer from the code. Text a user reads at runtime (error messages, script help) may say to see the project documentation, without naming a file or section.
+
 **Never write, anywhere in a source, build, or CI file:**
 
 - a file-header block summarising "what this does and does not do", or enumerating traps/decisions;
 - multi-paragraph rationale, or "why we chose Option A over Option B";
-- **in an inline comment:** any reference to a plan section, stage number, or task ID (`plan.md §7.5`, `Stage 5`, `CPP-16`, `REV-3`, `D15`, `OQ3`), including bare criterion or section *numbers* that only resolve against a plan document. A comment must stand on its own and explain the current *why* without depending on an external tracker. Material worth recording at length goes in `docs/<topic>.md` — point **there**;
+- **in an inline comment:** any reference to a plan section, stage number, or task ID (`plan.md §7.5`, `Stage 5`, `CPP-16`, `REV-3`, `D15`, `OQ3`), including bare criterion or section *numbers* that only resolve against a plan document. A comment must stand on its own and explain the current *why* without depending on an external tracker. Material worth recording at length goes in `docs/<topic>.md`, without a pointer from the comment;
 - commit/PR archaeology ("the bug just fixed in `c11a5b6`", "found the hard way on the first real run");
-- the same rationale in two files. One substantive explanation plus a pointer from the other.
+- the same rationale in two files.
 
 **Three categories are exempt from mechanical flagging, not from the rule:** program output read by a user at runtime (error messages, log lines, `echo`/`Write-Host` text); PowerShell comment-based help (`<# .SYNOPSIS … #>`), which `Get-Help` consumes; and generated artefacts such as auto-filled PR bodies. A sweep must not auto-file these as Must-fix — it cannot distinguish them from developer-facing comments, and a wrong edit breaks a working feature. **Each hit goes to human judgment, under the same principle: the citation never survives; what varies is only whether there is substance worth inlining in its place.**
 
-**A comment that cites a plan, stage or task ID is fixed in one of three ways:**
+**A comment that cites a plan, stage or task ID, or points to a skill, a `docs/` file or `CLAUDE.md`, is fixed in one of three ways:**
 
 - **Delete the whole sentence** when the surrounding text already says everything the citation pointed to.
 - **Inline the substance** when the citation stood in for real content: write the fact itself and drop the pointer.
@@ -37,11 +39,11 @@ Inline comments explain **why**, never **what** or **how** — the code already 
 | A **settled** bug: what broke, how it was found, why the fix has the shape it has | `docs/<topic>.md` (e.g. `development-environment.md`, `ci-pipeline.md`) | *Is this now simply a fact about the world?* |
 | The user-visible **fact** that something changed | `CHANGELOG.md` | — |
 | Contributor/agent **conventions** | `CLAUDE.md` or the relevant skill | — |
-| A bare plan/stage/task-ID citation with no substance of its own | Nowhere — delete it; only real substance (if any) migrates per the rows above | *Does removing it lose a fact, or only a pointer?* |
+| A bare plan/stage/task-ID citation, or a pointer to a skill, a `docs/` file, `CLAUDE.md` or a plan, with no substance of its own | Nowhere — delete it; only real substance (if any) migrates per the rows above | *Does removing it lose a fact, or only a pointer?* |
 
 Documents under `docs/` are **topic-scoped, never stage-scoped.** Sections and headings carry no stage, task or plan identifiers (no `Stage 6`, `BPE-9`, plan section numbers), because a reader cannot resolve them.
 
-**Protected existing comments — protection covers substance, not identifiers.** These stay under this rule; any stage/task identifier they carry does not. The `Makefile`'s `/SUBSYSTEM:CONSOLE` and `make -n` trap comments are tier 3 — the `make -n` trap runs to roughly 19 lines, a named, bounded exception to tier 3's own ≤10-line limit, kept because the bug it documents is real and non-obvious. `exports.cpp`'s CAPL naming-convention statement must live in the file being edited — trim it, but never remove it.
+**Protected existing comments — protection covers substance, not identifiers.** These stay under this rule; any stage/task identifier or pointer they carry does not. A trap comment that documents a real, non-obvious problem stays; trim it, but do not remove it. `exports.cpp`'s CAPL naming-convention statement must live in the file being edited — trim it, but never remove it.
 
 ## Three documents, three audiences — do not let them duplicate each other
 

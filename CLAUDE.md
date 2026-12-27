@@ -18,6 +18,7 @@ scripts running inside CANoe.
 - Toolchain: Visual Studio **Build Tools** (no IDE required); development
   in VS Code.
 - Tests: GoogleTest, built with `/MT` to match the main project.
+- Coverage: OpenCppCoverage 0.9.9.0, an external tool installed by `scripts/setup-dev-env.ps1`, never linked.
 
 ## Scope
 
@@ -52,7 +53,8 @@ restLib) in capl/includes/libs/ in the same change.
 - `make test` — builds and runs the GoogleTest suite (outside CANoe) for
   one architecture (default x64; `ARCH=x86` for the other). Local
   verification defaults to x64; CI runs both.
-- `make clean` — removes all build output and intermediate files.
+- `make coverage` — builds the GoogleTest suite with debug information in `build/coverage/<arch>/` and measures line coverage of `src/` with OpenCppCoverage (default x64; `ARCH=x86` for the other). Writes HTML and Cobertura output there. Local only; CI does not run it.
+- `make clean` — removes `build/`, which holds all build output and intermediate files. Provisioning output (`lib/`, `vcpkg_installed-*/`, `include/vendor/curl/`, `include/vendor/gtest/`) is kept.
 - Dependencies live in `lib/x86/` and `lib/x64/`, matched to `/MT`.
 - Both architecture targets are thin wrappers over a single parameterized
   rule, so compiler and linker flags cannot drift between x86 and x64.

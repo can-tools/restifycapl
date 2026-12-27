@@ -1,10 +1,9 @@
 # ci.yml -- CI for restifycapl (CAPL REST DLL). One build + test pipeline per
-# architecture (arch-pipeline.yml), each with a gate job. See
-# docs/ci-pipeline.md for CI-only trap/cache rationale.
+# architecture (arch-pipeline.yml), each with a gate job.
 
 name: CI
 
-# Keep in sync with auto-pr.yml's branch filter and the stage-branch skill's naming convention.
+# Keep in sync with auto-pr.yml's branch filter.
 on:
   push:
     branches: [main, "feat/**", "stage/**", "chore/**", "fix/**", "docs/**"]
@@ -29,7 +28,7 @@ jobs:
 
   # if: always() runs the gate even when its pipeline failed or was skipped;
   # a skipped required check counts as passing, so the gate must fail
-  # explicitly on anything but success. See docs/ci-pipeline.md.
+  # explicitly on anything but success.
   gate-x86:
     name: build + test (x86)
     needs: pipeline-x86
@@ -62,8 +61,7 @@ jobs:
             exit 1
           fi
 
-  # Not a gate and not a required check: no gate waits for it. See
-  # docs/ci-pipeline.md.
+  # Not a gate and not a required check: no gate waits for it.
   export-table:
     runs-on: ubuntu-latest
     permissions:
@@ -72,8 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/export-table
 
-  # Not a gate and not a required check: no gate waits for it. See the
-  # changelog-fixtures section of docs/ci-pipeline.md.
+  # Not a gate and not a required check: no gate waits for it.
   changelog-fixtures:
     runs-on: ubuntu-latest
     permissions:
@@ -85,7 +82,7 @@ jobs:
         run: pwsh -NoProfile -File scripts/ci/changelog.ps1 fixtures -FixtureDir tests/changelog
 
   # Never make this a required check: it is skipped on a dispatch, and a skipped
-  # required check counts as passing. See docs/ci-pipeline.md.
+  # required check counts as passing.
   actionlint:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest

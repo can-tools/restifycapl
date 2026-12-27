@@ -18,28 +18,27 @@ runs:
 
   # CI-native equivalent of running an "x86/x64 Native Tools Command
   # Prompt" locally before `make build-x86`/`build-x64` -- never
-  # scripts/setup-dev-env.ps1 (docs/ci-pipeline.md).
+  # scripts/setup-dev-env.ps1.
   - name: Activate MSVC developer environment (${{ inputs.arch }})
     uses: TheMrMilchmann/setup-msvc-dev@368ef7d1ee4d1171b31d4a7f67f4d954f903f5a9  # v4.1.0
     with:
       arch: ${{ inputs.arch }}
 
-  # Re-pin VCPKG_ROOT to a CI-only path; activation may set it to VS's vcpkg (docs/ci-pipeline.md).
+  # Re-pin VCPKG_ROOT to a CI-only path; activation may set it to VS's vcpkg.
   - name: Pin VCPKG_ROOT to a CI-only path (avoid VS-bundled vcpkg collision)
     shell: pwsh
     env:
       ARCH: ${{ inputs.arch }}
     run: |
       echo "VCPKG_ROOT=$env:RUNNER_TEMP\vcpkg" >> $env:GITHUB_ENV
-      # Pins the vcpkg TOOL itself (docs/development-environment.md#pinning-the-vcpkg-tool-itself).
+      # Pins the vcpkg TOOL itself.
       # Must match scripts/setup-dev-env.ps1's $VcpkgPinnedTag exactly.
       echo "VCPKG_PINNED_TAG=2026.07.29" >> $env:GITHUB_ENV
-      # Per-triplet install root (docs/development-environment.md#manifest-mode-triplet-installs-need-separate-install-roots).
+      # Per-triplet install root; one shared root would let one triplet's install delete the other's.
       echo "VCPKG_INSTALL_ROOT=${{ github.workspace }}\vcpkg_installed-$env:ARCH" >> $env:GITHUB_ENV
 
   # Runner-image env vars aren't exposed to the `env` expression context
-  # until written to GITHUB_ENV explicitly (docs/ci-pipeline.md, section
-  # 'Caching: tool checkout vs. install-root keys').
+  # until written to GITHUB_ENV explicitly.
   - name: Expose runner image version for cache keying
     shell: pwsh
     run: echo "IMAGE_VERSION=$env:ImageVersion" >> $env:GITHUB_ENV
@@ -54,8 +53,7 @@ runs:
       make --version
 
   # Not keyed on the triplet -- vcpkg.exe isn't triplet-specific, so
-  # all jobs (build and test, both architectures) share one entry
-  # (docs/ci-pipeline.md, section 'Caching: tool checkout vs. install-root keys').
+  # all jobs (build and test, both architectures) share one entry.
   - name: Cache vcpkg tool checkout
     id: vcpkg-tool-cache
     uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -63,8 +61,7 @@ runs:
       path: ${{ env.VCPKG_ROOT }}
       key: vcpkg-tool-${{ env.VCPKG_PINNED_TAG }}-${{ runner.os }}-${{ env.IMAGE_VERSION }}
 
-  # Full clone + pinned-tag checkout (docs/development-environment.md).
-  # Skipped entirely on a cache hit.
+  # Full clone + pinned-tag checkout. Skipped entirely on a cache hit.
   - name: Bootstrap vcpkg (full clone, pinned tool tag)
     if: steps.vcpkg-tool-cache.outputs.cache-hit != 'true'
     shell: pwsh
@@ -72,7 +69,7 @@ runs:
       $ErrorActionPreference = 'Stop'
 
       # Full clone, NOT --depth 1 -- manifest-mode version resolution
-      # needs full registry history (see docs/development-environment.md).
+      # needs full registry history.
       git clone https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
       if ($LASTEXITCODE -ne 0) { throw "git clone of vcpkg failed (exit $LASTEXITCODE)" }
 
@@ -90,7 +87,7 @@ runs:
       }
 
   # Drift guard: builtin-baseline and the pinned tool must name the same
-  # commit (docs/development-environment.md#pinning-the-vcpkg-tool-itself).
+  # commit.
   - name: Verify vcpkg tool pin matches vcpkg.json's builtin-baseline
     shell: pwsh
     run: |
@@ -101,7 +98,7 @@ runs:
         $lines = @(
           "vcpkg.json's builtin-baseline ($baseline) does not match the pinned vcpkg TOOL's checked-out commit ($toolCommit, from VCPKG_PINNED_TAG=$env:VCPKG_PINNED_TAG).",
           "These are two independent pins (WHICH port versions resolve vs. WHICH vcpkg.exe resolves them) that must name the same commit -- otherwise version resolution reads baseline versions from one commit but checks them against a version database pinned at a different (often older) commit, producing 'no version database entry' errors.",
-          "See docs/development-environment.md's 'Pinning the vcpkg tool itself' section.",
+          "See the project documentation.",
           "Fix by re-deriving the commit VCPKG_PINNED_TAG dereferences to (git ls-remote --tags https://github.com/microsoft/vcpkg.git <tag>) and setting vcpkg.json's builtin-baseline to that exact commit."
         )
         throw ($lines -join "`n")
@@ -109,8 +106,7 @@ runs:
       Write-Host "vcpkg tool pin ($toolCommit) matches vcpkg.json's builtin-baseline."
 
   # Keyed on vcpkg.json + triplet + image version -- x86/x64 must never
-  # share an entry (docs/ci-pipeline.md, section 'Caching: tool checkout vs.
-  # install-root keys').
+  # share an entry.
   - name: Cache vcpkg install root (${{ inputs.arch }}-windows-static)
     id: vcpkg-installed-cache
     uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -215,7 +211,7 @@ runs:
           $failed = $true
         }
         if ($directivesOutput -match '/DEFAULTLIB:MSVCRT') {
-          Write-Host "::error::$lib declares /DEFAULTLIB:MSVCRT -- built with /MD, not /MT. Never mix /MT and /MD in one link (see msvc-build-conventions)."
+          Write-Host "::error::$lib declares /DEFAULTLIB:MSVCRT -- built with /MD, not /MT. Never mix /MT and /MD in one link (see the project documentation)."
           $failed = $true
         }
       }

@@ -44,3 +44,5 @@ For each tested function or module, cover at minimum:
 
 Every bug fix should come with a regression test reproducing the original
 failure.
+
+Line coverage of `src/` is measured with `make coverage` on x86 and x64; every uncovered path is either tested or listed with its reason in `docs/test-coverage.md`.
